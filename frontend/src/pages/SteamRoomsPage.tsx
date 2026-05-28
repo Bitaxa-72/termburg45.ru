@@ -167,7 +167,13 @@ export default function SteamRoomsPage() {
 
       {/* Steam room types */}
       <Section warm title="Виды парных" subtitle="Выберите свой идеальный формат оздоровления">
-        <ZoneItemsGrid items={steamZoneItems} />
+        {steamZoneItems.length ? (
+          <ZoneItemsGrid items={steamZoneItems} />
+        ) : (
+          <div className="rounded-2xl border border-border/50 bg-surface p-6 text-center text-text-secondary">
+            Информация о парных скоро появится.
+          </div>
+        )}
       </Section>
 
       {/* Benefits */}

@@ -1,24 +1,20 @@
 import type { WPZonesDataCategory } from '@/api/wordpress';
-import { zoneCategories as localZoneCategories, type ZoneCategory } from '@/data/zoneCategories';
+import type { ZoneCategory } from '@/data/zoneCategories';
 
-function filled(value: string | undefined | null, fallback: string): string {
-  return value && value.trim() ? value : fallback;
+function filled(value: string | undefined | null): string {
+  return value && value.trim() ? value.trim() : '';
 }
 
-function filledImage(value: string | number | boolean | undefined | null, fallback: string): string {
-  if (typeof value !== 'string') return fallback;
+function filledImage(value: string | number | boolean | undefined | null): string {
+  if (typeof value !== 'string') return '';
 
   const image = value.trim();
-  if (!image || image === '0' || image === 'false' || /^\d+$/.test(image)) return fallback;
+  if (!image || image === '0' || image === 'false' || /^\d+$/.test(image)) return '';
 
   const isKnownImagePath = /\.(avif|gif|jpe?g|png|svg|webp)(\?.*)?$/i.test(image);
   const isResolvableLocalPath = !/^https?:\/\//i.test(image) && !image.startsWith('//');
 
-  if (isKnownImagePath || isResolvableLocalPath) {
-    return image;
-  }
-
-  return fallback;
+  return isKnownImagePath || isResolvableLocalPath ? image : '';
 }
 
 function normalize(value: string | number | undefined | null): string {
@@ -28,63 +24,61 @@ function normalize(value: string | number | undefined | null): string {
     .replace(/[^a-zа-я0-9]+/g, '');
 }
 
-function findFallbackZone(zone: WPZonesDataCategory, index: number): ZoneCategory | undefined {
-  const byId = localZoneCategories.find((category) => category.id === String(zone.id));
-  if (byId) return byId;
-
-  const zoneName = normalize(zone.name);
-  const byName = localZoneCategories.find((category) => normalize(category.name) === zoneName);
-  return byName || localZoneCategories[index];
-}
-
-function findFallbackItem(
-  fallback: ZoneCategory | undefined,
-  itemName: string | undefined,
-  index: number,
-) {
-  if (!fallback) return undefined;
-
-  const normalizedName = normalize(itemName);
-  const byName = normalizedName
-    ? fallback.items.find((item) => normalize(item.name) === normalizedName)
-    : undefined;
-
-  return byName || fallback.items[index];
-}
-
-function mapZoneFromWp(zone: WPZonesDataCategory, fallback?: ZoneCategory): ZoneCategory {
+function mapZoneFromWp(zone: WPZonesDataCategory, index: number): ZoneCategory {
   return {
-    id: fallback?.id || String(zone.id),
-    name: filled(zone.name, fallback?.name || ''),
-    subtitle: filled(zone.subtitle, fallback?.subtitle || ''),
-    description: filled(zone.description, fallback?.description || ''),
-    image: filledImage(zone.image, fallback?.image || ''),
-    items: zone.items?.length
-      ? zone.items.map((item, index) => {
-          const fallbackItem = findFallbackItem(fallback, item.name, index);
-
-          return {
-            name: filled(item.name, fallbackItem?.name || ''),
-            temp: filled(item.temp, fallbackItem?.temp || ''),
-            desc: filled(item.description, fallbackItem?.desc || ''),
-            image: filledImage(item.image, fallbackItem?.image || ''),
-            features: item.features?.length ? item.features : fallbackItem?.features || [],
-          };
-        })
-      : fallback?.items || [],
+    id: String(zone.id || index + 1),
+    name: filled(zone.name),
+    subtitle: filled(zone.subtitle),
+    description: filled(zone.description),
+    image: filledImage(zone.image),
+    items: Array.isArray(zone.items)
+      ? zone.items
+          .map((item) => ({
+            name: filled(item.name),
+            temp: filled(item.temp),
+            desc: filled(item.description),
+            image: filledImage(item.image),
+            features: Array.isArray(item.features) ? item.features.filter(Boolean) : [],
+          }))
+          .filter((item) => item.name)
+      : [],
   };
+}
+
+function zoneMatchesId(category: ZoneCategory, id: string): boolean {
+  const normalizedId = normalize(id);
+  const normalizedName = normalize(category.name);
+
+  if (category.id === id || normalize(category.id) === normalizedId) return true;
+
+  if (normalizedId === 'steam') {
+    return normalizedName.includes('парн') || normalizedName.includes('steam') || normalizedName.includes('sauna');
+  }
+
+  if (normalizedId === 'pools') {
+    return normalizedName.includes('бассейн') || normalizedName.includes('pool');
+  }
+
+  if (['poolscold', 'plungepools', 'jacuzzi'].includes(normalizedId)) {
+    return (
+      normalizedName.includes('купел') ||
+      normalizedName.includes('джакуз') ||
+      normalizedName.includes('jacuzzi') ||
+      normalizedName.includes('plunge')
+    );
+  }
+
+  return normalizedId ? normalizedName.includes(normalizedId) : false;
 }
 
 export function mapZonesDataToCategories(zones?: WPZonesDataCategory[]): ZoneCategory[] {
   const wpZones = Array.isArray(zones) ? zones : [];
 
-  if (!wpZones.length) {
-    return localZoneCategories;
-  }
-
-  return wpZones.map((zone, index) => mapZoneFromWp(zone, findFallbackZone(zone, index)));
+  return wpZones
+    .map((zone, index) => mapZoneFromWp(zone, index))
+    .filter((zone) => zone.name && zone.items.length);
 }
 
 export function findZoneCategory(categories: ZoneCategory[], id: string): ZoneCategory | undefined {
-  return categories.find((category) => category.id === id);
+  return categories.find((category) => zoneMatchesId(category, id));
 }

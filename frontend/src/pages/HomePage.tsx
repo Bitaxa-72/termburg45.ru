@@ -22,7 +22,7 @@ export default function HomePage() {
   const { data: pageContent } = usePageContent('home');
 
   return (
-    <PageLayout description="Термбург — термальный комплекс в самом сердце Москвы. Бани, сауны, парения и SPA-процедуры.">
+    <PageLayout description="Термбург — термальный комплекс в Зеленогорске. Бани, сауны, парения и SPA-процедуры. Скоро открытие.">
       {pageContent?.blocks?.length > 0 && <WPContentBlocks blocks={pageContent.blocks} />}
       <HeroSection />
       <InfoTicker />

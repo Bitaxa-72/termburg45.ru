@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { BathType } from '@/data/thermalZones';
+import { isTemporarilyHiddenServicePurchase } from '@/utils/hiddenPurchases';
 
 export interface CertificateMeta {
   design: string;
@@ -78,6 +79,14 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   };
 
   const openPurchase = (item: PurchaseItem) => {
+    if (isTemporarilyHiddenServicePurchase(item)) {
+      setBookingOpen(false);
+      setBathDetailOpen(false);
+      setPurchaseItem(null);
+      setPurchaseOpen(false);
+      return;
+    }
+
     setBookingOpen(false);
     setBathDetailOpen(false);
     setPurchaseItem(item);

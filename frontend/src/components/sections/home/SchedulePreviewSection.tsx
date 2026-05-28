@@ -4,6 +4,7 @@ import { ArrowRight, ChevronRight } from 'lucide-react';
 import { useBooking } from '@/context/BookingContext';
 import { useSchedule } from '@/hooks/useWordPressData';
 import { mapScheduleData } from '@/utils/scheduleData';
+import { isTemporarilyHiddenServiceName } from '@/utils/hiddenPurchases';
 
 function getCurrentDayName(): string {
   const days = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
@@ -13,7 +14,7 @@ function getCurrentDayName(): string {
 const SchedulePreviewSection = memo(function SchedulePreviewSection() {
   const { openPurchase } = useBooking();
   const navigate = useNavigate();
-  const { data: wpSchedule } = useSchedule();
+  const { data: wpSchedule, loading } = useSchedule();
   const scheduleEvents = mapScheduleData(wpSchedule);
   const todayName = getCurrentDayName();
   const previewEvents = scheduleEvents.filter((e) => Array.isArray(e.day) && e.day.includes(todayName));
@@ -24,9 +25,14 @@ const SchedulePreviewSection = memo(function SchedulePreviewSection() {
         Расписание на сегодня
       </h3>
       <div className="space-y-2.5 flex-1">
-        {previewEvents.map((event) => {
+        {loading ? (
+          <div className="rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-white/60">
+            Загружаем расписание...
+          </div>
+        ) : previewEvents.length > 0 ? previewEvents.map((event) => {
           const isPaid = event.type === 'paid';
           const isSpecial = event.type === 'special';
+          const canPurchase = isPaid && !!event.price && !isTemporarilyHiddenServiceName(event.name);
           return (
             <div
               key={event.id}
@@ -36,7 +42,7 @@ const SchedulePreviewSection = memo(function SchedulePreviewSection() {
                   : 'bg-white/5 border border-white/10 hover:border-primary/40 hover:bg-white/10'
               }`}
               onClick={() => {
-                if (isPaid && event.price) {
+                if (canPurchase) {
                   openPurchase({ name: event.name, price: `${event.price} \u20BD` });
                 } else {
                   navigate('/schedule');
@@ -57,10 +63,14 @@ const SchedulePreviewSection = memo(function SchedulePreviewSection() {
                 </h4>
                 <p className="text-xs text-white/50">{event.duration}</p>
               </div>
-              {isPaid && event.price ? (
+              {canPurchase ? (
                 <span className="flex items-center gap-1 text-sm font-bold text-primary flex-shrink-0">
                   {event.price} &#8381;
                   <ChevronRight className="w-3.5 h-3.5 opacity-50" />
+                </span>
+              ) : isPaid ? (
+                <span className="text-xs text-white/40 font-medium flex-shrink-0">
+                  Скоро
                 </span>
               ) : (
                 <span className="text-xs text-emerald-400 font-medium flex-shrink-0">
@@ -69,7 +79,11 @@ const SchedulePreviewSection = memo(function SchedulePreviewSection() {
               )}
             </div>
           );
-        })}
+        }) : (
+          <div className="rounded-xl border border-white/10 bg-white/5 p-4 text-sm leading-relaxed text-white/70">
+            Расписание появится позже. Мы готовим актуальную программу мероприятий и опубликуем ее здесь.
+          </div>
+        )}
       </div>
 
       <div className="mt-5 text-center">

@@ -40,35 +40,35 @@ export const weekdayPricing: PricingSlot[] = [
     name: '1 час',
     duration: '1 час',
     adultPrice: 540,
-    childPrice: 470,
+    childPrice: 270,
   },
   {
     id: 'wd-2h',
     name: '2 часа',
     duration: '2 часа',
     adultPrice: 1000,
-    childPrice: 470,
+    childPrice: 270,
   },
   {
     id: 'wd-3h',
     name: '3 часа',
     duration: '3 часа',
     adultPrice: 1500,
-    childPrice: 470,
+    childPrice: 270,
   },
   {
     id: 'wd-4h',
     name: '4 часа',
     duration: '4 часа',
     adultPrice: 1990,
-    childPrice: 470,
+    childPrice: 270,
   },
   {
     id: 'wd-unlimited',
     name: 'Безлимит на день',
     duration: '9:00–23:00',
     adultPrice: 2500,
-    childPrice: 470,
+    childPrice: 270,
   },
 ];
 
@@ -78,35 +78,35 @@ export const weekendPricing: PricingSlot[] = [
     name: '1 час',
     duration: '1 час',
     adultPrice: 760,
-    childPrice: 470,
+    childPrice: 270,
   },
   {
     id: 'we-2h',
     name: '2 часа',
     duration: '2 часа',
     adultPrice: 1450,
-    childPrice: 470,
+    childPrice: 270,
   },
   {
     id: 'we-3h',
     name: '3 часа',
     duration: '3 часа',
     adultPrice: 2150,
-    childPrice: 470,
+    childPrice: 270,
   },
   {
     id: 'we-4h',
     name: '4 часа',
     duration: '4 часа',
     adultPrice: 2850,
-    childPrice: 470,
+    childPrice: 270,
   },
   {
     id: 'we-unlimited',
     name: 'Безлимит на день',
     duration: '9:00–23:00',
     adultPrice: 3250,
-    childPrice: 470,
+    childPrice: 270,
   },
 ];
 
@@ -127,7 +127,7 @@ export const pensionerPricing: DiscountPricing[] = [
 ];
 
 // Детский тариф до 6 лет включительно
-export const childUnder6Price = 470; // весь день
+export const childUnder6Price = 270; // весь день
 
 // Доплата за превышение времени
 export const overtimeRates: OverTimeRate[] = [
@@ -262,4 +262,3 @@ export const merchItems: MerchItem[] = [
   { id: 'merch-slippers', name: 'Тапочки Термбург', price: 800, description: 'Уютные войлочные тапочки' },
   { id: 'merch-cap', name: 'Банная шапка', price: 600, description: 'Войлочная шапка для парной с логотипом' },
 ];
-

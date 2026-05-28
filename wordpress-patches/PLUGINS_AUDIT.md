@@ -25,7 +25,7 @@ mv wp-cli.phar ~/bin/wp
 ### 1. Полный бэкап перед любыми изменениями
 
 ```bash
-cd ~/termburg.ru/public_html
+cd ~/termburg45.ru/public_html
 
 # БД
 wp db export ~/backups/termburg-db-$(date +%Y%m%d-%H%M).sql
@@ -77,7 +77,7 @@ wp cache flush
 
 ```bash
 # На проде (Beget):
-cd ~/termburg.ru/public_html
+cd ~/termburg45.ru/public_html
 wp plugin update --all --dry-run     # сначала dry-run
 wp plugin update --all
 wp cache flush
@@ -91,12 +91,12 @@ wp core verify-checksums
 wp plugin verify-checksums --all
 
 # Проверка ошибок PHP
-tail -100 ~/termburg.ru/logs/error_log
+tail -100 ~/termburg45.ru/logs/error_log
 
 # Smoke-test через curl
-curl -I https://termburg.ru/
-curl -I https://termburg.ru/about
-curl -I https://termburg.ru/wp-json/termburg/v1/pricing
+curl -I https://termburg45.ru/
+curl -I https://termburg45.ru/about
+curl -I https://termburg45.ru/wp-json/termburg/v1/pricing
 ```
 
 ### 6. Откат при проблеме
@@ -106,7 +106,7 @@ curl -I https://termburg.ru/wp-json/termburg/v1/pricing
 wp db import ~/backups/termburg-db-XXX.sql
 
 # Восстановить файлы wp-content
-cd ~/termburg.ru/public_html
+cd ~/termburg45.ru/public_html
 rm -rf wp-content
 tar -xzf ~/backups/termburg-wp-content-XXX.tar.gz
 ```

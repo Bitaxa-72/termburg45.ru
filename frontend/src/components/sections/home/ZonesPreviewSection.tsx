@@ -129,9 +129,10 @@ function filled(value: string | undefined | null, fallback: string): string {
 const ZonesPreviewSection = memo(function ZonesPreviewSection() {
   const [selectedZone, setSelectedZone] = useState<ZoneCategory | null>(null);
   const { openWhatToBring } = useBooking();
-  const { data } = useZonesData();
+  const { data, loading } = useZonesData();
 
   const zoneCategories = useMemo(() => mapZonesDataToCategories(data.zones), [data.zones]);
+  const showEmptyState = !loading && zoneCategories.length === 0;
 
   return (
     <Section
@@ -140,29 +141,35 @@ const ZonesPreviewSection = memo(function ZonesPreviewSection() {
       title={filled(data.title, 'Наши зоны')}
       subtitle={filled(data.subtitle, 'Парные, бассейны, купели и джакузи для вашего отдыха')}
     >
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {zoneCategories.map((zone) => (
-          <Card
-            key={zone.id}
-            className="p-0 overflow-hidden cursor-pointer hover:shadow-lg hover:-translate-y-1 transition-all duration-300"
-            onClick={() => setSelectedZone(zone)}
-          >
-            <div className="relative h-48 overflow-hidden">
-              <WPImage
-                src={zone.image}
-                alt={zone.name}
-                className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
-                loading="lazy"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent" />
-              <div className="absolute bottom-0 left-0 right-0 p-4">
-                <h3 className="font-heading text-xl font-bold text-white">{zone.name}</h3>
-                <p className="text-sm text-white/80">{zone.subtitle}</p>
+      {showEmptyState ? (
+        <div className="rounded-2xl border border-border/50 bg-surface p-6 text-center text-text-secondary">
+          Информация о парных и зонах скоро появится.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {zoneCategories.map((zone) => (
+            <Card
+              key={zone.id}
+              className="p-0 overflow-hidden cursor-pointer hover:shadow-lg hover:-translate-y-1 transition-all duration-300"
+              onClick={() => setSelectedZone(zone)}
+            >
+              <div className="relative h-48 overflow-hidden">
+                <WPImage
+                  src={zone.image}
+                  alt={zone.name}
+                  className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
+                  loading="lazy"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent" />
+                <div className="absolute bottom-0 left-0 right-0 p-4">
+                  <h3 className="font-heading text-xl font-bold text-white">{zone.name}</h3>
+                  <p className="text-sm text-white/80">{zone.subtitle}</p>
+                </div>
               </div>
-            </div>
-          </Card>
-        ))}
-      </div>
+            </Card>
+          ))}
+        </div>
+      )}
 
       <div className="mt-8 flex flex-col items-center gap-3">
         <Button variant="outline" size="sm" href="/pricing">

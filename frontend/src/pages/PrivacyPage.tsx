@@ -29,7 +29,7 @@ export default function PrivacyPage() {
         <div className="max-w-4xl mx-auto">
           <p className="text-text-secondary leading-relaxed mb-8">
             Настоящая Политика конфиденциальности (далее — «Политика») определяет порядок обработки
-            и защиты персональных данных пользователей (далее — «Пользователь») сайта termburg.ru
+            и защиты персональных данных пользователей (далее — «Пользователь») сайта termburg45.ru
             (далее — «Сайт»), принадлежащего ООО&nbsp;«ТЕРМБУРГ» (далее — «Оператор»).
           </p>
           <p className="text-text-secondary leading-relaxed mb-8">
@@ -44,7 +44,7 @@ export default function PrivacyPage() {
             <p className="text-text-secondary leading-relaxed mb-3">
               1.1. Оператором персональных данных является ООО&nbsp;«ТЕРМБУРГ»
               (ИНН&nbsp;9723159498, ОГРН&nbsp;1237700686002), зарегистрированное по адресу:
-              г.&nbsp;Москва, ул.&nbsp;Гурьянова, д.&nbsp;30, 2&nbsp;этаж.
+              Красноярский край, г.&nbsp;Зеленогорск, ул.&nbsp;Парковая, 23.
             </p>
             <p className="text-text-secondary leading-relaxed mb-3">
               1.2. Настоящая Политика разработана в соответствии с Федеральным законом от 27.07.2006
@@ -263,8 +263,8 @@ export default function PrivacyPage() {
             </ul>
             <p className="text-text-secondary leading-relaxed mb-3">
               7.2. Для реализации своих прав Пользователь может направить запрос на электронную почту:{' '}
-              <a href="mailto:info@termburg.ru" className="text-primary hover:underline">
-                info@termburg.ru
+              <a href="mailto:info@termburg45.ru" className="text-primary hover:underline">
+                info@termburg45.ru
               </a>{' '}
               или по почтовому адресу Оператора. Запрос должен содержать ФИО, контактные данные и
               описание требования. Срок рассмотрения запроса — 30 календарных дней с момента
@@ -366,7 +366,7 @@ export default function PrivacyPage() {
             <p className="text-text-secondary leading-relaxed mb-3">
               10.2. Действующая редакция Политики всегда доступна на странице Сайта по адресу:{' '}
               <a href="/privacy" className="text-primary hover:underline">
-                termburg.ru/privacy
+                termburg45.ru/privacy
               </a>
               .
             </p>
@@ -397,13 +397,12 @@ export default function PrivacyPage() {
                 <span className="text-text-primary font-medium">ОГРН:</span> 1237700686002
               </p>
               <p className="text-text-secondary leading-relaxed">
-                <span className="text-text-primary font-medium">Адрес:</span> г.&nbsp;Москва,
-                ул.&nbsp;Гурьянова, д.&nbsp;30, 2&nbsp;этаж
+                <span className="text-text-primary font-medium">Адрес:</span> Красноярский край, г.&nbsp;Зеленогорск, ул.&nbsp;Парковая, 23
               </p>
               <p className="text-text-secondary leading-relaxed">
                 <span className="text-text-primary font-medium">Email:</span>{' '}
-                <a href="mailto:info@termburg.ru" className="text-primary hover:underline">
-                  info@termburg.ru
+                <a href="mailto:info@termburg45.ru" className="text-primary hover:underline">
+                  info@termburg45.ru
                 </a>
               </p>
             </div>

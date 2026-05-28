@@ -1,28 +1,11 @@
 import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Play } from 'lucide-react';
+import { ArrowRight, PlayCircle } from 'lucide-react';
 import Section from '@/components/ui/Section';
 import ImageLightbox from '@/components/shared/ImageLightbox';
 import { useImages } from '@/hooks/useImage';
 import { useGallery } from '@/hooks/useWordPressData';
-import { COMPLEX_IMAGES } from '@/data/imagePaths';
-import { mapGalleryData, type GalleryDisplayItem } from '@/utils/galleryData';
-
-interface GalleryItem extends GalleryDisplayItem {
-  type: 'photo' | 'video';
-  videoUrl?: string;
-}
-
-const galleryItemsData: GalleryItem[] = [
-  { id: 1, src: COMPLEX_IMAGES.gallery1, alt: 'Термальный бассейн', category: 'pool', type: 'photo' },
-  { id: 2, src: COMPLEX_IMAGES.gallery2, alt: 'Зона отдыха', category: 'interior', type: 'photo' },
-  { id: 3, src: COMPLEX_IMAGES.pool, alt: 'Бассейн', category: 'pool', type: 'photo' },
-  { id: 4, src: COMPLEX_IMAGES.gallery4, alt: 'Парная', category: 'sauna', type: 'photo' },
-  { id: 5, src: COMPLEX_IMAGES.sauna, alt: 'Сауна', category: 'sauna', type: 'photo' },
-  { id: 6, src: COMPLEX_IMAGES.gallery6, alt: 'Интерьер', category: 'interior', type: 'photo' },
-  { id: 7, src: COMPLEX_IMAGES.herbal, alt: 'Травяная парная', category: 'sauna', type: 'photo' },
-  { id: 8, src: COMPLEX_IMAGES.gallery8, alt: 'Атмосфера', category: 'interior', type: 'photo' },
-];
+import { mapGalleryData } from '@/utils/galleryData';
 
 function isResolvedImageUrl(src: string): boolean {
   return /^(https?:)?\/\//.test(src) || src.startsWith('/');
@@ -34,25 +17,32 @@ export default function GallerySection() {
   const { data: wpGallery } = useGallery();
 
   const sourceItems = useMemo(
-    () => mapGalleryData(wpGallery, galleryItemsData).slice(0, 8),
+    () => mapGalleryData(wpGallery).slice(0, 8),
     [wpGallery],
   );
 
   // Get all image paths for useImages hook
   const imagePaths = useMemo(
-    () => sourceItems.map((item) => item.src).filter((src) => !isResolvedImageUrl(src)),
+    () => sourceItems
+      .map((item) => (item.mediaType === 'video' ? item.poster : item.src))
+      .filter((src) => src && !isResolvedImageUrl(src)),
     [sourceItems],
   );
   const imageUrls = useImages(imagePaths);
 
   // Map gallery items with resolved URLs
   const galleryItems = useMemo(() => sourceItems.map((item) => {
-    const itemType = (item as Partial<GalleryItem>).type || 'photo';
+    const previewSrc = item.mediaType === 'video' ? item.poster : item.src;
+    const resolvedPreviewSrc = previewSrc && isResolvedImageUrl(previewSrc)
+      ? previewSrc
+      : previewSrc
+        ? imageUrls[previewSrc] || `/images/${previewSrc}`
+        : '';
 
     return {
       ...item,
-      type: itemType,
-      resolvedSrc: isResolvedImageUrl(item.src) ? item.src : imageUrls[item.src] || `/images/${item.src}`,
+      resolvedPreviewSrc,
+      resolvedMediaSrc: item.mediaType === 'video' ? item.src : resolvedPreviewSrc,
     };
   }), [imageUrls, sourceItems]);
 
@@ -62,8 +52,10 @@ export default function GallerySection() {
   };
 
   const lightboxImages = galleryItems.map((item) => ({
-    src: item.resolvedSrc,
+    src: item.resolvedMediaSrc,
     alt: item.alt,
+    mediaType: item.mediaType,
+    poster: item.resolvedPreviewSrc,
   }));
 
   return (
@@ -72,6 +64,7 @@ export default function GallerySection() {
       subtitle="Загляните внутрь Термбурга"
     >
       {/* Gallery Grid */}
+      {galleryItems.length > 0 ? (
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
         {galleryItems.map((item, index) => (
           <button
@@ -82,21 +75,22 @@ export default function GallerySection() {
               index === 0 ? 'md:col-span-2 md:row-span-2' : ''
             }`}
           >
-            <img
-              src={item.resolvedSrc}
-              alt={item.alt}
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-              loading="lazy"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/0 to-black/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-
-            {item.type === 'video' && (
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="w-14 h-14 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center border border-white/30 group-hover:bg-primary group-hover:border-primary transition-colors">
-                  <Play className="w-6 h-6 text-white fill-white ml-1" />
-                </div>
+            {item.resolvedPreviewSrc ? (
+              <img
+                src={item.resolvedPreviewSrc}
+                alt={item.alt}
+                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                loading="lazy"
+              />
+            ) : (
+              <div className="h-full w-full bg-text-primary" />
+            )}
+            {item.mediaType === 'video' && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/15">
+                <PlayCircle className="h-12 w-12 text-white drop-shadow-lg" />
               </div>
             )}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/0 to-black/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
 
             <div className="absolute bottom-0 left-0 right-0 p-3 translate-y-full group-hover:translate-y-0 transition-transform duration-300">
               <p className="text-white text-sm font-medium">{item.alt}</p>
@@ -104,6 +98,11 @@ export default function GallerySection() {
           </button>
         ))}
       </div>
+      ) : (
+        <div className="rounded-2xl border border-border/50 bg-surface p-8 text-center text-text-secondary">
+          Фотографии появятся позже.
+        </div>
+      )}
 
       {/* CTA */}
       <div className="mt-8 text-center">

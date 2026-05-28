@@ -145,7 +145,13 @@ export default function PoolsPage() {
 
       {/* Pool Types */}
       <Section title="Наши бассейны" subtitle="Выберите бассейн по душе" warm>
-        <ZoneItemsGrid items={poolZoneItems} columns={2} />
+        {poolZoneItems.length ? (
+          <ZoneItemsGrid items={poolZoneItems} columns={2} />
+        ) : (
+          <div className="rounded-2xl border border-border/50 bg-surface p-6 text-center text-text-secondary">
+            Информация о бассейнах скоро появится.
+          </div>
+        )}
       </Section>
 
       {/* Features */}

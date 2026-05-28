@@ -1,9 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Calendar, ExternalLink, ChevronDown, Filter, BookOpen } from 'lucide-react';
+import { Calendar, ExternalLink, ChevronDown, Filter } from 'lucide-react';
 import PageLayout from '@/components/layout/PageLayout';
 import PageHero from '@/components/shared/PageHero';
 import Section from '@/components/ui/Section';
-import Badge from '@/components/ui/Badge';
 import { usePageContent } from '@/hooks/useWordPressData';
 import WPContentBlocks from '@/components/shared/WPContentBlocks'; /* WP_PAGE_CONTENT_HOOK */
 
@@ -17,19 +16,8 @@ interface NewsItem {
   link?: string;
 }
 
-interface DzenArticle {
-  id: string;
-  title: string;
-  excerpt: string;
-  url: string;
-  image: string;
-  date: string;
-}
-
 interface NewsData {
   news: NewsItem[];
-  dzenArticles: DzenArticle[];
-  dzenChannel: string;
 }
 
 // Static fallback data
@@ -39,42 +27,42 @@ const fallbackNews: NewsItem[] = [
     text: 'Открытие новой травяной парной\n\nМы рады представить обновлённую травяную парную с расширенным набором целебных трав и новой системой подачи пара.',
     date: '2026-02-15',
     image: '/images/complex/gallery1.webp',
-    link: 'https://max.ru/termburg',
+    link: 'https://max.ru/u/f9LHodD0cOI6sfpVks80RBneR0F0vcTuG1GR1uS9Qky2HrPEneRTITCt7Lg',
   },
   {
     id: 2,
     text: 'Зимний фестиваль парения\n\nС 1 по 28 февраля приглашаем на зимний фестиваль парения — мастер-классы, авторские программы и подарки для гостей.',
     date: '2026-02-01',
     image: '/images/complex/gallery2.webp',
-    link: 'https://max.ru/termburg',
+    link: 'https://max.ru/u/f9LHodD0cOI6sfpVks80RBneR0F0vcTuG1GR1uS9Qky2HrPEneRTITCt7Lg',
   },
   {
     id: 3,
     text: 'Новые SPA-программы\n\nВ нашем меню появились три новые SPA-программы: «Сибирский ритуал», «Восточная сказка» и «Скандинавский детокс».',
     date: '2026-01-20',
     image: '/images/complex/gallery3.webp',
-    link: 'https://max.ru/termburg',
+    link: 'https://max.ru/u/f9LHodD0cOI6sfpVks80RBneR0F0vcTuG1GR1uS9Qky2HrPEneRTITCt7Lg',
   },
   {
     id: 4,
     text: 'Расширение школы плавания\n\nШкола плавания Термбурга теперь принимает детей от 4 лет. Новые группы по субботам и воскресеньям.',
     date: '2026-01-10',
     image: '/images/complex/gallery4.webp',
-    link: 'https://max.ru/termburg',
+    link: 'https://max.ru/u/f9LHodD0cOI6sfpVks80RBneR0F0vcTuG1GR1uS9Qky2HrPEneRTITCt7Lg',
   },
   {
     id: 5,
     text: 'Новогодние акции в Термбурге\n\nС 25 декабря по 8 января — праздничные скидки на абонементы и подарочные сертификаты.',
     date: '2025-12-25',
     image: '/images/complex/gallery5.webp',
-    link: 'https://max.ru/termburg',
+    link: 'https://max.ru/u/f9LHodD0cOI6sfpVks80RBneR0F0vcTuG1GR1uS9Qky2HrPEneRTITCt7Lg',
   },
   {
     id: 6,
     text: 'Обновление зоны отдыха\n\nМы обновили зону отдыха на втором этаже: новые шезлонги, подвесные кресла и расширенное чайное меню.',
     date: '2025-12-15',
     image: '/images/complex/sauna.webp',
-    link: 'https://max.ru/termburg',
+    link: 'https://max.ru/u/f9LHodD0cOI6sfpVks80RBneR0F0vcTuG1GR1uS9Qky2HrPEneRTITCt7Lg',
   },
 ];
 
@@ -156,8 +144,6 @@ export default function NewsPage() {
   const { data: pageContent } = usePageContent('news');
 
   const [news, setNews] = useState<NewsItem[]>(fallbackNews);
-  const [dzenArticles, setDzenArticles] = useState<DzenArticle[]>([]);
-  const [dzenChannel, setDzenChannel] = useState('https://dzen.ru/id/652f7beb5939720dfbfa6bc8');
   const [loading, setLoading] = useState(true);
   const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
   const [dateFilter, setDateFilter] = useState<DateFilter>('all');
@@ -193,12 +179,6 @@ export default function NewsPage() {
               ...item,
               text: item.title ? `${item.title}\n\n${item.text}` : item.text,
             })));
-          }
-          if (data.dzenArticles?.length > 0) {
-            setDzenArticles(data.dzenArticles);
-          }
-          if (data.dzenChannel) {
-            setDzenChannel(data.dzenChannel);
           }
         }
       } catch {
@@ -331,57 +311,6 @@ export default function NewsPage() {
           </>
         )}
       </Section>
-
-      {/* Dzen section */}
-      {dzenArticles.length > 0 && (
-      <Section warm title="Читайте на Дзене" subtitle="Полезные статьи о бане, здоровье и отдыхе">
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {dzenArticles.map((article) => (
-            <a
-              key={article.id}
-              href={article.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group rounded-2xl bg-surface border border-border/50 overflow-hidden transition-all duration-300 hover:border-primary/20 hover:-translate-y-0.5 hover:shadow-lg"
-            >
-              <div className="relative h-44 overflow-hidden">
-                <img
-                  src={article.image}
-                  alt=""
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  loading="lazy"
-                />
-                <div className="absolute top-3 left-3">
-                  <Badge className="bg-orange-500/90 text-white text-xs">
-                    <BookOpen className="w-3 h-3 mr-1" />
-                    Дзен
-                  </Badge>
-                </div>
-              </div>
-              <div className="p-5">
-                <time className="text-xs text-text-secondary mb-2 block">{formatDate(article.date)}</time>
-                <h3 className="text-base font-bold text-text-primary mb-2 group-hover:text-primary transition-colors">
-                  {decodeEntities(article.title)}
-                </h3>
-                <p className="text-sm text-text-secondary line-clamp-2">{decodeEntities(article.excerpt)}</p>
-              </div>
-            </a>
-          ))}
-        </div>
-
-        <div className="mt-8 text-center">
-          <a
-            href={dzenChannel}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 text-primary font-medium hover:text-primary-light transition-colors"
-          >
-            Все статьи на Дзен
-            <ExternalLink className="w-4 h-4" />
-          </a>
-        </div>
-      </Section>
-      )}
 
       {/* Load more for news */}
       {!loading && hasMore && (

@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
-import { contactInfo as fallbackContact } from '@/data/contacts';
 import { useFooter } from '@/hooks/useWordPressData';
+
+const YANDEX_MAP_EMBED_URL = 'https://yandex.ru/map-widget/v1/?um=constructor%3Aa5ff26733b9167607ea3603e7b5de084c83d18be6dfd491dacfa02efa516fffa&source=constructor';
 
 function isExternalUrl(url: string): boolean {
   return /^https?:\/\//i.test(url);
@@ -10,7 +11,7 @@ function isExternalUrl(url: string): boolean {
 export default function Footer() {
   const { data: footer } = useFooter();
   const externalLinks = (footer.externalLinks || []).filter((link) => isExternalUrl(link.url));
-  const coordinates = fallbackContact.coordinates;
+  const hiddenFooterLinks = new Set(['/services', '/swimming-school', '/steam-school', '/cafe']);
   const navCol1 = [
     { to: '/about', label: footer.nav?.about || 'О Термбурге' },
     { to: '/termliny', label: footer.nav?.termliny || 'Термлины' },
@@ -19,13 +20,13 @@ export default function Footer() {
     { to: '/steam-school', label: footer.nav?.steamSchool || 'Школа парения' },
     { to: '/schedule', label: footer.nav?.schedule || 'Расписание' },
     { to: '/pricing', label: footer.nav?.pricing || 'Прайс-лист' },
-  ].filter((link) => link.label);
+  ].filter((link) => link.label && !hiddenFooterLinks.has(link.to));
   const navCol2 = [
     { to: '/promotions', label: footer.nav?.promotions || 'Акции' },
     { to: '/news', label: footer.nav?.news || 'Новости' },
     { to: '/cafe', label: footer.nav?.cafe || 'Кафетерий' },
     { to: '/contacts', label: footer.nav?.contacts || 'Контакты' },
-  ].filter((link) => link.label);
+  ].filter((link) => link.label && !hiddenFooterLinks.has(link.to));
   const bottomLinks = [
     { to: '/partners', label: footer.bottomLinks?.partners || 'Сотрудничество' },
     { to: '/careers', label: footer.bottomLinks?.careers || 'Вакансии' },
@@ -43,7 +44,7 @@ export default function Footer() {
           <div>
             <Link to="/" className="inline-flex items-center gap-2.5">
               <img
-                src={footer.logoUrl || '/favicon.ico'}
+                src={footer.logoUrl || '/favicon.png'}
                 alt=""
                 className="h-7 w-7 object-contain md:h-8 md:w-8"
               />
@@ -150,7 +151,7 @@ export default function Footer() {
             </h3>
             <div className="w-full h-48 rounded-xl overflow-hidden border border-dark-border">
               <iframe
-                src={`https://yandex.ru/map-widget/v1/?ll=${coordinates.lng}%2C${coordinates.lat}&z=16&l=map&pt=${coordinates.lng}%2C${coordinates.lat}%2Cpm2rdm`}
+                src={footer.mapEmbedUrl || YANDEX_MAP_EMBED_URL}
                 width="100%"
                 height="100%"
                 style={{ border: 0 }}

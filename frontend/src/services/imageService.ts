@@ -4,7 +4,7 @@
  */
 
 // WordPress API base URL
-const WP_API_BASE = import.meta.env.VITE_WP_API_URL || 'https://termburg.ru/wp-json';
+const WP_API_BASE = import.meta.env.VITE_WP_API_URL || '/wp-json';
 const IMAGES_ENDPOINT = `${WP_API_BASE}/termburg/v1/images`;
 
 // Local images base path (fallback)

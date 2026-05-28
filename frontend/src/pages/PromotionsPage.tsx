@@ -1,14 +1,9 @@
-import { Tag, Gift, ArrowRight, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import PageLayout from '@/components/layout/PageLayout';
 import PageHero from '@/components/shared/PageHero';
 import Section from '@/components/ui/Section';
 import Card from '@/components/ui/Card';
-import Badge from '@/components/ui/Badge';
-import TicketButton from '@/components/ui/TicketButton';
-import Container from '@/components/ui/Container';
-import { useBooking } from '@/context/BookingContext';
 import { usePromotions } from '@/hooks/useWordPressData';
-import { promotions as fallbackPromotions, type Promotion } from '@/data/promotions';
 import { usePageContent } from '@/hooks/useWordPressData';
 import WPContentBlocks from '@/components/shared/WPContentBlocks'; /* WP_PAGE_CONTENT_HOOK */
 
@@ -17,23 +12,8 @@ export default function PromotionsPage() {
   // Если в админке для slug «promotions» добавлены блоки — они показываются после PageHero.
   const { data: pageContent } = usePageContent('promotions');
 
-  const { openBooking, openWhatToBring } = useBooking();
   const { data: wpPromotions, loading } = usePromotions();
-
-  // Use WordPress data or fallback to static
-  const promotions: Promotion[] = wpPromotions.length > 0
-    ? wpPromotions.map((promo, index) => {
-        const fallback = fallbackPromotions[index % fallbackPromotions.length];
-
-        return {
-          ...promo,
-          discount: promo.discount ?? undefined,
-          validUntil: promo.validUntil ?? undefined,
-          badge: promo.badge || fallback.badge,
-          banner: promo.banner || fallback.banner,
-        };
-      })
-    : fallbackPromotions;
+  const promotions = wpPromotions || [];
 
   return (
     <PageLayout title="Акции" description="Актуальные акции и специальные предложения Термбурга.">
@@ -49,6 +29,13 @@ export default function PromotionsPage() {
         {loading ? (
           <div className="flex justify-center py-12">
             <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          </div>
+        ) : promotions.length === 0 ? (
+          <div className="mx-auto max-w-2xl rounded-2xl border border-border/50 bg-surface p-8 text-center">
+            <h2 className="mb-2 text-xl font-bold text-text-primary">Акций пока нет</h2>
+            <p className="text-text-secondary">
+              Следите за обновлениями, скоро здесь появятся новые специальные предложения.
+            </p>
           </div>
         ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 items-stretch">

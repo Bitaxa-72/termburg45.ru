@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Home, Sparkles, Droplets, Calendar, Gift, Newspaper, Phone, Utensils, Users, Award, FileText, Lock, BookOpen, Map, Camera, Bath, CircleDot } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
 
-const SITE_URL = 'https://termburg.ru';
+const SITE_URL = import.meta.env.VITE_SITE_URL || 'https://termburg45.ru';
 
 // Карта роутов для человекочитаемых названий
 const routeNames: Record<string, string> = {

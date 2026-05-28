@@ -414,9 +414,9 @@ const CertificateConfigurator = memo(function CertificateConfigurator({
             </p>
           </div>
           <div className={`text-[10px] ${certText.muted} space-y-0.5`}>
-            <p>ул. Гурьянова, д. 30</p>
+            <p>Красноярский край, г. Зеленогорск, ул. Парковая, 23</p>
             <p>+7 (909) 167-47-46</p>
-            <p className="text-primary font-semibold">termburg.ru</p>
+            <p className="text-primary font-semibold">termburg45.ru</p>
           </div>
         </div>
       </div>

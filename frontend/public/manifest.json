@@ -1,7 +1,7 @@
 {
-  "name": "Термбург — термальный комплекс",
+  "name": "Термбург Зеленогорск — термальный комплекс",
   "short_name": "Термбург",
-  "description": "Термальный комплекс в Москве. Бани, сауны, парения, SPA, массаж.",
+  "description": "Термальный комплекс в Зеленогорске. Бани, сауны, парения, SPA, массаж.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#1E1A2E",
@@ -9,9 +9,9 @@
   "lang": "ru",
   "icons": [
     {
-      "src": "/favicon.ico",
-      "sizes": "48x48",
-      "type": "image/x-icon"
+      "src": "/favicon.png?v=20260507",
+      "sizes": "32x32",
+      "type": "image/png"
     }
   ]
 }

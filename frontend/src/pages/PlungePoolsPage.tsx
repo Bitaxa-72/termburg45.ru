@@ -124,38 +124,44 @@ export default function PlungePoolsPage() {
 
       {/* Plunge Pool Types */}
       <Section warm title="Виды купелей" subtitle="Выберите свой уровень контраста">
-        <div className="grid gap-6 md:grid-cols-2">
-          {plungePoolTypesFromAcf.map((pool) => {
-            const Icon = pool.icon;
-            return (
-              <Card key={pool.id} className="flex flex-col h-full">
-                <div className="flex items-start gap-4 mb-4">
-                  <div className={`w-14 h-14 rounded-xl bg-surface-warm flex items-center justify-center flex-shrink-0`}>
-                    <Icon className={`w-7 h-7 ${pool.color}`} />
+        {plungePoolTypesFromAcf.length ? (
+          <div className="grid gap-6 md:grid-cols-2">
+            {plungePoolTypesFromAcf.map((pool) => {
+              const Icon = pool.icon;
+              return (
+                <Card key={pool.id} className="flex flex-col h-full">
+                  <div className="flex items-start gap-4 mb-4">
+                    <div className={`w-14 h-14 rounded-xl bg-surface-warm flex items-center justify-center flex-shrink-0`}>
+                      <Icon className={`w-7 h-7 ${pool.color}`} />
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="text-xl font-bold text-text-primary mb-1">{pool.name}</h3>
+                      <p className={`text-sm font-semibold ${pool.color}`}>{pool.temperature}</p>
+                    </div>
                   </div>
-                  <div className="flex-1">
-                    <h3 className="text-xl font-bold text-text-primary mb-1">{pool.name}</h3>
-                    <p className={`text-sm font-semibold ${pool.color}`}>{pool.temperature}</p>
+                  <p className="text-text-secondary mb-4 leading-relaxed">{pool.description}</p>
+                  <div className="mt-auto pt-4 border-t border-border/50">
+                    <p className="text-xs font-semibold text-text-primary uppercase tracking-wider mb-3">
+                      Эффекты
+                    </p>
+                    <ul className="space-y-2">
+                      {pool.benefits.map((benefit) => (
+                        <li key={benefit} className="flex items-start gap-2 text-sm text-text-secondary">
+                          <span className={`mt-1 ${pool.color}`}>•</span>
+                          <span>{benefit}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                </div>
-                <p className="text-text-secondary mb-4 leading-relaxed">{pool.description}</p>
-                <div className="mt-auto pt-4 border-t border-border/50">
-                  <p className="text-xs font-semibold text-text-primary uppercase tracking-wider mb-3">
-                    Эффекты
-                  </p>
-                  <ul className="space-y-2">
-                    {pool.benefits.map((benefit) => (
-                      <li key={benefit} className="flex items-start gap-2 text-sm text-text-secondary">
-                        <span className={`mt-1 ${pool.color}`}>•</span>
-                        <span>{benefit}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
+                </Card>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-border/50 bg-surface p-6 text-center text-text-secondary">
+            Информация о купелях скоро появится.
+          </div>
+        )}
       </Section>
 
       {/* Benefits */}

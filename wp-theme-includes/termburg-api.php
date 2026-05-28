@@ -180,3 +180,31 @@ function termburg_format_user($user_id) {
         "createdAt" => $user->user_registered,
     );
 }
+
+// ── Career application endpoint ──
+add_action("rest_api_init", function() {
+    register_rest_route("termburg/v1", "/career-apply", array(
+        "methods" => "POST",
+        "callback" => "termburg_career_apply",
+        "permission_callback" => "__return_true",
+    ));
+});
+
+function termburg_career_apply($request) {
+    $params = $request->get_json_params();
+    $name = sanitize_text_field($params["name"] ?? "");
+    $phone = sanitize_text_field($params["phone"] ?? "");
+    $email = sanitize_email($params["email"] ?? "");
+    $about = sanitize_textarea_field($params["about"] ?? "");
+
+    if (empty($name) || empty($phone)) {
+        return new WP_REST_Response(array("error" => "Имя и телефон обязательны"), 400);
+    }
+
+    $to = function_exists('termburg_lead_emails') ? termburg_lead_emails() : array("info@termburg45.ru", "vahrushev_ilya@mail.ru");
+    $subject = "Заявка на работу: " . $name;
+    $body = "Имя: $name\nТелефон: $phone\nEmail: $email\n\nО себе:\n$about";
+    wp_mail($to, $subject, $body);
+
+    return new WP_REST_Response(array("success" => true, "message" => "Заявка отправлена"), 200);
+}

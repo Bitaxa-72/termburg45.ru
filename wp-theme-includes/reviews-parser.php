@@ -5,8 +5,22 @@
  * Крон: раз в день. Ручной запуск: /wp-admin/admin-ajax.php?action=parse_reviews
  */
 
-define("YANDEX_ORG_ID", "57257381853");
-define("TWOGIS_FIRM_ID", "70000001078632628");
+define("YANDEX_ORG_ID", "202015345426");
+define("TWOGIS_FIRM_ID", "70000001110293851");
+define("TERMBURG_REVIEWS_SOURCE_VERSION", YANDEX_ORG_ID . ":" . TWOGIS_FIRM_ID);
+
+function termburg_reviews_ensure_current_source() {
+    if (get_option("termburg_reviews_source_version") === TERMBURG_REVIEWS_SOURCE_VERSION) {
+        return;
+    }
+
+    delete_option("termburg_yandex_rating");
+    delete_option("termburg_yandex_count");
+    delete_option("termburg_2gis_rating");
+    delete_option("termburg_2gis_count");
+    delete_option("termburg_reviews_last_sync");
+    update_option("termburg_reviews_source_version", TERMBURG_REVIEWS_SOURCE_VERSION, false);
+}
 
 function termburg_fetch_yandex_reviews() {
     $url = "https://yandex.ru/maps/org/" . YANDEX_ORG_ID . "/reviews/";
@@ -115,6 +129,8 @@ function termburg_save_reviews($reviews) {
 }
 
 function termburg_parse_all_reviews() {
+    termburg_reviews_ensure_current_source();
+
     $yandex = termburg_fetch_yandex_reviews();
     $twogis = termburg_fetch_2gis_reviews();
     $all = array_merge($yandex, $twogis);
@@ -142,14 +158,16 @@ add_action("rest_api_init", function() {
     register_rest_route("termburg/v1", "/reviews-stats", array(
         "methods" => "GET",
         "callback" => function() {
+            termburg_reviews_ensure_current_source();
+
             return array(
                 "yandex" => array(
-                    "rating" => floatval(get_option("termburg_yandex_rating", 5.0)),
-                    "count" => intval(get_option("termburg_yandex_count", 1552)),
+                    "rating" => floatval(get_option("termburg_yandex_rating", 0)),
+                    "count" => intval(get_option("termburg_yandex_count", 0)),
                 ),
                 "twogis" => array(
-                    "rating" => floatval(get_option("termburg_2gis_rating", 4.5)),
-                    "count" => intval(get_option("termburg_2gis_count", 180)),
+                    "rating" => floatval(get_option("termburg_2gis_rating", 0)),
+                    "count" => intval(get_option("termburg_2gis_count", 0)),
                 ),
                 "last_sync" => get_option("termburg_reviews_last_sync", "never"),
             );

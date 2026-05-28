@@ -35,19 +35,9 @@ const serviceLinks = [
   { name: 'Школа парения', image: '/images/heroes/steam-school.webp', href: '/steam-school' },
   { name: 'Кафетерий', image: '/images/heroes/cafe.webp', href: '/cafe' },
 ];
+const hiddenServiceLinks = new Set(['/services', '/swimming-school', '/steam-school', '/cafe']);
+const visibleServiceLinks = serviceLinks.filter((service) => !hiddenServiceLinks.has(service.href));
 
-// Fallback data (used while loading or on error)
-import {
-  weekdayPricing as fallbackWeekday,
-  weekendPricing as fallbackWeekend,
-  pensionerPricing,
-  childUnder6Price,
-  overtimeRates,
-  subscriptions as fallbackSubscriptions,
-  giftBoxes as fallbackGiftBoxes,
-  merchItems as fallbackMerchItems,
-} from '@/data/pricing';
-import { includedServices } from '@/data/services';
 import { usePageContent } from '@/hooks/useWordPressData';
 import WPContentBlocks from '@/components/shared/WPContentBlocks'; /* WP_PAGE_CONTENT_HOOK */
 
@@ -66,24 +56,27 @@ function PricingCards() {
   const { data: wpPricing, loading } = usePricing();
   const content = wpPricing.pricingContent;
 
-  // Use WordPress data if available, fallback to static
-  const weekdayPricing = wpPricing.weekday.length > 0
-    ? wpPricing.weekday.map(p => ({ ...p, id: String(p.id) }))
-    : fallbackWeekday;
-  const weekendPricing = wpPricing.weekend.length > 0
-    ? wpPricing.weekend.map(p => ({ ...p, id: String(p.id) }))
-    : fallbackWeekend;
-  const pensionerSlots = wpPricing.pensioner && wpPricing.pensioner.length > 0
-    ? wpPricing.pensioner.map((p) => ({ ...p, id: String(p.id) }))
-    : pensionerPricing;
-  const activeOvertimeRates = wpPricing.overtime && wpPricing.overtime.length > 0
-    ? wpPricing.overtime
-    : overtimeRates;
-  const childPrice = wpPricing.childUnder6 ?? childUnder6Price;
+  const weekdayPricing = (wpPricing.weekday || []).map(p => ({ ...p, id: String(p.id) }));
+  const weekendPricing = (wpPricing.weekend || []).map(p => ({ ...p, id: String(p.id) }));
+  const pensionerSlots = (wpPricing.pensioner || []).map((p) => ({ ...p, id: String(p.id) }));
+  const activeOvertimeRates = wpPricing.overtime || [];
+  const childPrice = wpPricing.childUnder6 ?? 0;
   const childNote = (content?.childNote || 'Дети до 6 лет включительно — {price} ₽ безлимит')
     .replace('{price}', childPrice.toLocaleString('ru-RU'));
 
   const pricing = tab === 'weekday' ? weekdayPricing : weekendPricing;
+  const hasWeekdayPricing = weekdayPricing.length > 0;
+  const hasWeekendPricing = weekendPricing.length > 0;
+  const hasVisitPricing = hasWeekdayPricing || hasWeekendPricing;
+
+  useEffect(() => {
+    if (tab === 'weekday' && !hasWeekdayPricing && hasWeekendPricing) {
+      setTab('weekend');
+    }
+    if (tab === 'weekend' && !hasWeekendPricing && hasWeekdayPricing) {
+      setTab('weekday');
+    }
+  }, [tab, hasWeekdayPricing, hasWeekendPricing]);
   const tabLabel = tab === 'weekday' ? (content?.weekdayLabel || 'Будни') : (content?.weekendLabel || 'Выходные');
 
   if (loading) {
@@ -94,6 +87,10 @@ function PricingCards() {
     );
   }
 
+  if (!hasVisitPricing) {
+    return null;
+  }
+
   return (
     <div>
       {/* Tab toggle */}
@@ -102,22 +99,24 @@ function PricingCards() {
           <button
             type="button"
             onClick={() => setTab('weekday')}
+            disabled={!hasWeekdayPricing}
             className={`rounded-lg px-6 py-2.5 text-sm font-semibold transition-all duration-200 ${
               tab === 'weekday'
                 ? 'bg-white text-text-primary shadow-sm'
                 : 'text-text-secondary hover:text-text-primary'
-            }`}
+            } ${!hasWeekdayPricing ? 'opacity-40 cursor-not-allowed' : ''}`}
           >
             {content?.weekdayLabel || 'Будни'}
           </button>
           <button
             type="button"
             onClick={() => setTab('weekend')}
+            disabled={!hasWeekendPricing}
             className={`rounded-lg px-6 py-2.5 text-sm font-semibold transition-all duration-200 ${
               tab === 'weekend'
                 ? 'bg-white text-text-primary shadow-sm'
                 : 'text-text-secondary hover:text-text-primary'
-            }`}
+            } ${!hasWeekendPricing ? 'opacity-40 cursor-not-allowed' : ''}`}
           >
             {content?.weekendLabel || 'Выходные / Праздники'}
           </button>
@@ -197,7 +196,7 @@ function PricingCards() {
       {/* Additional pricing info */}
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {/* Pensioner discounts - only on weekdays */}
-        {tab === 'weekday' && (
+        {tab === 'weekday' && pensionerSlots.length > 0 && (
           <div className="rounded-xl bg-surface border border-border/50 p-5">
             <div className="flex items-center gap-2 mb-3">
               <div className="w-8 h-8 rounded-lg bg-rose-500/10 flex items-center justify-center">
@@ -215,6 +214,7 @@ function PricingCards() {
         )}
 
         {/* Child tariff */}
+        {childPrice > 0 && (
         <div className="rounded-xl bg-surface border border-border/50 p-5">
           <div className="flex items-center gap-2 mb-3">
             <div className="w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center">
@@ -226,8 +226,10 @@ function PricingCards() {
             <p>{childNote}</p>
           </div>
         </div>
+        )}
 
         {/* Overtime rates */}
+        {activeOvertimeRates.length > 0 && (
         <div className="rounded-xl bg-surface border border-border/50 p-5">
           <div className="flex items-center gap-2 mb-3">
             <div className="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center">
@@ -241,6 +243,7 @@ function PricingCards() {
             <p>Льготный — <strong className="text-primary">{activeOvertimeRates.find(r => r.type === 'pensioner')?.ratePerMin} ₽/мин</strong></p>
           </div>
         </div>
+        )}
       </div>
     </div>
   );
@@ -376,7 +379,25 @@ const certificateImages = localCertificateCategories.flatMap(cat => cat.images);
 const CERT_API_URL = '/wp-json/termburg/v1/certificates' as const;
 
 /* ─── Certificate Section Component ─── */
-function CertificateSection({ openPurchase }: { openPurchase: (data: { name: string; price: string }) => void }) {
+function CertificateSection({
+  openPurchase,
+}: {
+  openPurchase: (data: {
+    name: string;
+    price: string;
+    certificate?: {
+      design: string;
+      occasion: string;
+      amount: number;
+      recipientName: string;
+      recipientPhone: string;
+      wish: string;
+      emoji: string;
+      color: string;
+      code: string;
+    };
+  }) => void;
+}) {
   const [certCats, setCertCats] = useState(localCertificateCategories);
 
   useEffect(() => {
@@ -451,7 +472,29 @@ function CertificateSection({ openPurchase }: { openPurchase: (data: { name: str
             className="rounded-xl bg-surface border border-border p-6 space-y-4 shadow-lg"
             onSubmit={(e) => {
               e.preventDefault();
-              openPurchase({ name: 'Подарочный сертификат', price: 'Индивидуальная сумма' });
+              const formData = new FormData(e.currentTarget);
+              const amount = Number(formData.get('amount'));
+              const wish = String(formData.get('wish') || '');
+
+              if (!Number.isFinite(amount) || amount < 1000 || amount % 500 !== 0) {
+                return;
+              }
+
+              openPurchase({
+                name: 'Подарочный сертификат',
+                price: `${amount.toLocaleString('ru-RU')} ₽`,
+                certificate: {
+                  design: 'classic',
+                  occasion: 'Подарочный сертификат',
+                  amount,
+                  recipientName: '',
+                  recipientPhone: '',
+                  wish,
+                  emoji: '',
+                  color: 'emerald',
+                  code: '',
+                },
+              });
             }}
           >
             <div className="rounded-lg border border-border bg-background px-4 py-3 text-sm text-text-secondary">
@@ -477,9 +520,11 @@ function CertificateSection({ openPurchase }: { openPurchase: (data: { name: str
               </div>
               <input
                 id="cert-amount-pricing"
+                name="amount"
                 type="number"
                 min={1000}
                 step={500}
+                required
                 placeholder="Минимум 1 000 ₽"
                 className="w-full rounded-lg bg-background border border-border px-4 py-2.5 text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:border-primary/50 transition-colors"
               />
@@ -488,6 +533,7 @@ function CertificateSection({ openPurchase }: { openPurchase: (data: { name: str
             <div>
               <label className="block text-sm text-text-secondary mb-1.5">Пожелание (необязательно)</label>
               <textarea
+                name="wish"
                 rows={2}
                 placeholder="Напишите тёплые слова..."
                 className="w-full rounded-lg bg-background border border-border px-4 py-2.5 text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:border-primary/50 transition-colors resize-none text-sm"
@@ -511,7 +557,7 @@ function GiftBoxCard({
   box,
   onPurchase,
 }: {
-  box: WPGiftBox | typeof fallbackGiftBoxes[0];
+  box: WPGiftBox;
   onPurchase: () => void;
 }) {
   return (
@@ -587,12 +633,10 @@ export default function PricingPage() {
   const { data: pageContent } = usePageContent('pricing');
 
   const { openBooking, openPurchase, openWhatToBring } = useBooking();
-  const { data: wpPricing } = usePricing();
+  const { data: wpPricing, loading: pricingLoading } = usePricing();
   const pricingContent = wpPricing.pricingContent;
 
-  // Use WordPress subscriptions if available
-  const subscriptions = wpPricing.subscriptions.length > 0
-    ? wpPricing.subscriptions.map(s => ({
+  const subscriptions = (wpPricing.subscriptions || []).map(s => ({
         id: String(s.id),
         name: s.name,
         period: s.period || s.duration,
@@ -601,19 +645,12 @@ export default function PricingPage() {
         description: s.description || '',
         badge: s.badge || '',
         badgeVariant: s.badgeVariant || undefined,
-      }))
-    : fallbackSubscriptions.map(s => ({
-        ...s,
-        badge: '',
-        badgeVariant: undefined,
       }));
-  const giftBoxes: Array<WPGiftBox | typeof fallbackGiftBoxes[0]> =
-    wpPricing.giftBoxes && wpPricing.giftBoxes.length > 0 ? wpPricing.giftBoxes : fallbackGiftBoxes;
-  const merchItems: Array<WPMerchItem | typeof fallbackMerchItems[0]> =
-    wpPricing.merchItems && wpPricing.merchItems.length > 0 ? wpPricing.merchItems : fallbackMerchItems;
-  const includedItems = pricingContent?.includedItems && pricingContent.includedItems.length > 0
-    ? pricingContent.includedItems
-    : includedServices;
+  const giftBoxes: WPGiftBox[] = wpPricing.giftBoxes || [];
+  const merchItems: WPMerchItem[] = wpPricing.merchItems || [];
+  const includedItems = pricingContent?.includedItems || [];
+  const hasIncludedItems = includedItems.length > 0;
+  const hasVisitPricing = pricingLoading || (wpPricing.weekday || []).length > 0 || (wpPricing.weekend || []).length > 0;
 
   return (
     <PageLayout>
@@ -623,6 +660,8 @@ export default function PricingPage() {
         backgroundImage="/images/heroes/pricing.webp"
       />
       {pageContent?.blocks?.length > 0 && <WPContentBlocks blocks={pageContent.blocks} />}
+      {hasVisitPricing && (
+      <>
 
       {/* ── Tariff cards ── */}
       <Section
@@ -632,8 +671,11 @@ export default function PricingPage() {
       >
         <PricingCards />
       </Section>
+      </>
+      )}
 
       {/* ── What's included ── */}
+      {hasIncludedItems && (
       <Section title={pricingContent?.includedTitle || 'Включено в стоимость посещения'} className="py-10" warm>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {includedItems.map((service) => (
@@ -656,11 +698,13 @@ export default function PricingPage() {
           ))}
         </div>
       </Section>
+      )}
 
       {/* ── Service Links ── */}
+      {visibleServiceLinks.length > 0 && (
       <Section className="py-8">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {serviceLinks.map((service) => (
+          {visibleServiceLinks.map((service) => (
             <Link
               key={service.name}
               to={service.href}
@@ -679,6 +723,9 @@ export default function PricingPage() {
           ))}
         </div>
       </Section>
+      )}
+      {subscriptions.length > 0 && (
+      <>
 
       {/* ── Subscriptions (with CTA) ── */}
       <Section
@@ -705,9 +752,11 @@ export default function PricingPage() {
           })}
         </div>
       </Section>
-
-      {/* ── Gift certificates (same as main page) ── */}
+      </>
+      )}
       <PricingPreviewSection />
+      {giftBoxes.length > 0 && (
+      <>
 
       {/* ── Premium Gift boxes ── */}
       <Section
@@ -725,12 +774,14 @@ export default function PricingPage() {
           ))}
         </div>
       </Section>
+      </>
+      )}
 
       {/* ── Merch ── */}
       <Section
         title={pricingContent?.merchTitle || 'Мерч Термбурга'}
         subtitle={pricingContent?.merchSubtitle || 'Заберите частичку Термбурга с собой'}
-        className="py-10"
+        className={merchItems.length > 0 ? 'py-10' : 'hidden'}
         warm
       >
         <div className="grid gap-5 grid-cols-2 max-w-2xl mx-auto">

@@ -9,12 +9,12 @@ function set_opt($key, $val, $field_key = null) {
 
 // === SETTINGS ===
 set_opt("tb_phone", "+7 (495) 191-64-38", "field_tb_phone");
-set_opt("tb_email", "info@termburg.ru", "field_tb_email");
-set_opt("tb_address", "г. Москва, ул. Гурьянова, д. 30, 2 этаж", "field_tb_address");
-set_opt("tb_metro", "м. Печатники", "field_tb_metro");
+set_opt("tb_email", "info@termburg45.ru", "field_tb_email");
+set_opt("tb_address", "Красноярский край, г. Зеленогорск, ул. Парковая, 23", "field_tb_address");
+set_opt("tb_metro", "Зеленогорск", "field_tb_metro");
 set_opt("tb_hours", "Ежедневно 9:00–23:00 (1-й пн месяца — сан. день)", "field_tb_hours");
-set_opt("tb_vk", "https://vk.com/termburg", "field_tb_vk");
-set_opt("tb_tg", "https://t.me/termburg", "field_tb_tg");
+set_opt("tb_vk", "https://vk.com/club234323698", "field_tb_vk");
+set_opt("tb_max", "https://max.ru/u/f9LHodD0cOI6sfpVks80RBneR0F0vcTuG1GR1uS9Qky2HrPEneRTITCt7Lg", "field_tb_max");
 set_opt("tb_ig", "https://instagram.com/termburg", "field_tb_ig");
 set_opt("tb_child_price", 470, "field_tb_child_price");
 set_opt("tb_overtime_wd", 10, "field_tb_overtime_wd");
@@ -73,7 +73,7 @@ echo "Pricing OK\n";
 // === TICKER ===
 $ticks = array(
     "Режим работы: ежедневно 9:00–23:00 (1-й понедельник месяца — санитарный день)",
-    "Адрес: Москва, ул. Гурьянова 30, Серф Плаза, 2 этаж, м. Печатники",
+    "Адрес: ул. Парковая, 23",
     "Телефон: +7 (495) 191-64-38",
     "Школа плавания для детей — запись по телефону",
 );
@@ -128,7 +128,7 @@ $faq = array(
     array("Возрастные ограничения?", "Дети до 6 лет включительно — 470 руб безлимит. До 14 лет только в сопровождении взрослых.", "Первое посещение"),
     array("Можно ли заказать индивидуальное парение?", "Да! 30-60 минут с берёзовыми, дубовыми или можжевеловыми вениками. Записывайтесь заранее.", "Услуги"),
     array("Какие способы оплаты?", "Наличные, банковские карты, СБП, онлайн через ЮKassa.", "Оплата"),
-    array("Есть ли парковка?", "Да, бесплатная парковка на территории ТЦ Серф Плаза.", "Первое посещение"),
+    array("Есть ли парковка?", "Да, бесплатная парковка по схеме, опубликованной перед открытием.", "Первое посещение"),
     array("Можно ли купить абонемент?", "Да: Семейный, На троих, Дневной безлимит, Основной безлимит, Хороший родитель.", "Оплата"),
     array("Есть ли скидки?", "Студентам 30% после 16:00, пенсионерам 50% по вторникам, именинникам — бесплатный вход.", "Оплата"),
 );

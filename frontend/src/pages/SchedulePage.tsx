@@ -6,10 +6,11 @@ import Section from '@/components/ui/Section';
 import Container from '@/components/ui/Container';
 import { useBooking } from '@/context/BookingContext';
 import { useSchedule } from '@/hooks/useWordPressData';
-import { scheduleEvents as fallbackEvents, daysOfWeek, type ScheduleEvent } from '@/data/schedule';
+import { daysOfWeek, type ScheduleEvent } from '@/data/schedule';
 import { usePageContent } from '@/hooks/useWordPressData';
 import WPContentBlocks from '@/components/shared/WPContentBlocks'; /* WP_PAGE_CONTENT_HOOK */
 import { mapScheduleData } from '@/utils/scheduleData';
+import { isTemporarilyHiddenServiceName } from '@/utils/hiddenPurchases';
 
 // Russian holidays 2024-2026
 const holidays: Record<string, string> = {
@@ -99,7 +100,7 @@ function getDayNameByDate(date: Date): string {
 }
 
 // Global variable that will be set by the component
-let scheduleEvents: ScheduleEvent[] = fallbackEvents;
+let scheduleEvents: ScheduleEvent[] = [];
 
 function eventsForDay(dayName: string): ScheduleEvent[] {
   return scheduleEvents.filter((e) => Array.isArray(e.day) && e.day.includes(dayName));
@@ -109,10 +110,11 @@ function EventRow({ event, showDays }: { event: ScheduleEvent; showDays?: boolea
   const { openPurchase } = useBooking();
   const isPaid = event.type === 'paid';
   const isSpecial = event.type === 'special';
+  const canPurchase = isPaid && !!event.price && !isTemporarilyHiddenServiceName(event.name);
 
   const borderClass = isSpecial
     ? 'bg-amber-50 border border-amber-300/50 hover:border-amber-400/70'
-    : isPaid
+    : canPurchase
       ? 'bg-surface border border-primary/15 hover:border-primary/30 cursor-pointer'
       : 'bg-surface border border-border/40';
 
@@ -122,12 +124,12 @@ function EventRow({ event, showDays }: { event: ScheduleEvent; showDays?: boolea
     <div
       className={`flex items-center gap-4 rounded-2xl p-4 transition-all duration-200 ${borderClass}`}
       onClick={() => {
-        if (isPaid && event.price) {
+        if (canPurchase) {
           openPurchase({ name: event.name, price: `${event.price} \u20BD` });
         }
       }}
-      role={isPaid ? 'button' : undefined}
-      tabIndex={isPaid ? 0 : undefined}
+      role={canPurchase ? 'button' : undefined}
+      tabIndex={canPurchase ? 0 : undefined}
     >
       <div className="flex-shrink-0 w-16 text-center">
         <span className={`font-heading text-lg font-bold whitespace-nowrap ${isSpecial ? 'text-amber-600' : 'text-primary'}`}>{event.time}</span>
@@ -160,11 +162,15 @@ function EventRow({ event, showDays }: { event: ScheduleEvent; showDays?: boolea
         )}
       </div>
       <div className="flex-shrink-0">
-        {isPaid && event.price ? (
+        {canPurchase ? (
           <div className="flex items-center gap-1">
             <span className="text-sm font-bold text-primary">{event.price} &#8381;</span>
             <ChevronRight className="w-3.5 h-3.5 text-primary/50" />
           </div>
+        ) : isPaid ? (
+          <span className="inline-block rounded-full bg-border/40 text-text-secondary px-2.5 py-0.5 text-xs font-semibold">
+            Скоро
+          </span>
         ) : (
           <span className="inline-block rounded-full bg-emerald-500/10 text-emerald-600 px-2.5 py-0.5 text-xs font-semibold">
             Бесплатно
@@ -629,6 +635,7 @@ export default function SchedulePage() {
   useMemo(() => {
     scheduleEvents = mapScheduleData(wpSchedule);
   }, [wpSchedule]);
+  const hasScheduleEvents = scheduleEvents.length > 0;
 
   const displayDayName = getDayNameByDate(selectedDate);
   const dayEvents = useMemo(() => eventsForDay(displayDayName), [displayDayName, wpSchedule]);
@@ -645,6 +652,30 @@ export default function SchedulePage() {
         <Section>
           <div className="flex justify-center py-12">
             <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          </div>
+        </Section>
+      </PageLayout>
+    );
+  }
+
+  if (!hasScheduleEvents) {
+    return (
+      <PageLayout title="Расписание" description="Расписание мероприятий термального комплекса Термбург.">
+        <PageHero
+          title="Расписание"
+          subtitle="Коллективные парения, аквааэробика, йога и другие мероприятия"
+          backgroundImage="/images/heroes/schedule.webp"
+        />
+        {pageContent?.blocks?.length > 0 && <WPContentBlocks blocks={pageContent.blocks} />}
+        <Section>
+          <div className="mx-auto max-w-xl rounded-2xl border border-border bg-surface px-6 py-12 text-center">
+            <Clock className="w-10 h-10 text-primary/50 mx-auto mb-4" />
+            <h2 className="font-heading text-2xl font-bold text-text-primary mb-3">
+              Расписание появится позже
+            </h2>
+            <p className="text-text-secondary leading-relaxed">
+              Мы пока готовим актуальную программу мероприятий. Как только расписание будет опубликовано, оно появится на этой странице.
+            </p>
           </div>
         </Section>
       </PageLayout>

@@ -28,19 +28,56 @@ add_action("rest_api_init", function() {
     ));
 });
 
+add_filter("woocommerce_get_return_url", "termburg_checkout_use_order_return_url", 10, 2);
+
+function termburg_checkout_use_order_return_url($return_url, $order) {
+    if ($order instanceof WC_Order) {
+        $custom_return_url = $order->get_meta("_termburg_return_url");
+        if ($custom_return_url) {
+            return esc_url_raw($custom_return_url);
+        }
+    }
+
+    return $return_url;
+}
+
 function termburg_create_order($request) {
     $params = $request->get_json_params();
 
     $product_name = sanitize_text_field(isset($params["name"]) ? $params["name"] : "");
     $amount = floatval(isset($params["amount"]) ? $params["amount"] : 0);
-    $quantity = intval(isset($params["quantity"]) ? $params["quantity"] : 1);
+    $quantity = max(1, intval(isset($params["quantity"]) ? $params["quantity"] : 1));
+    $adults = max(0, intval(isset($params["adults"]) ? $params["adults"] : 0));
+    $children = max(0, intval(isset($params["children"]) ? $params["children"] : 0));
     $email = sanitize_email(isset($params["email"]) ? $params["email"] : "");
     $phone = sanitize_text_field(isset($params["phone"]) ? $params["phone"] : "");
     $name = sanitize_text_field(isset($params["customerName"]) ? $params["customerName"] : "");
     $return_url = esc_url_raw(isset($params["returnUrl"]) ? $params["returnUrl"] : home_url("/account"));
+    $purchase_date = termburg_checkout_normalize_limit_date(isset($params["visitDate"]) ? $params["visitDate"] : "");
+    if (!$purchase_date) {
+        $purchase_date = current_time("Y-m-d");
+    }
 
     if (empty($product_name) || $amount <= 0) {
         return new WP_REST_Response(array("error" => "Product name and amount required"), 400);
+    }
+
+    if (termburg_checkout_is_group_promo($product_name)) {
+        if ($quantity !== 3 || ($adults + $children) !== 3 || $adults < 1) {
+            return new WP_REST_Response(array(
+                "code" => "invalid_group_promo_quantity",
+                "error" => "Акционный тариф доступен ровно на 3 гостей, минимум один гость должен быть взрослым",
+            ), 400);
+        }
+
+        $expected_amount = termburg_checkout_get_group_promo_expected_amount($product_name, $adults, $children);
+        if ($expected_amount !== null && abs($amount - $expected_amount) > 0.01) {
+            return new WP_REST_Response(array(
+                "code" => "invalid_group_promo_amount",
+                "error" => "Некорректная сумма акционного тарифа",
+                "expected" => $expected_amount,
+            ), 400);
+        }
     }
 
     $is_certificate_order = !empty($params["cert_design"]) || termburg_checkout_contains($product_name, "сертификат");
@@ -54,6 +91,15 @@ function termburg_create_order($request) {
 
     if (!class_exists("WC_Order")) {
         return new WP_REST_Response(array("error" => "WooCommerce not available"), 500);
+    }
+
+    $transaction_limit = termburg_checkout_get_transaction_limit($purchase_date);
+    if ($transaction_limit !== null && termburg_checkout_get_transaction_count($purchase_date) >= $transaction_limit) {
+        return new WP_REST_Response(array(
+            "code" => "transaction_limit_reached",
+            "error" => "К сожалению, покупка на выбранную дату временно недоступна из-за высокой нагрузки. Попробуйте выбрать другую дату или обратитесь к администратору.",
+            "date" => $purchase_date,
+        ), 429);
     }
 
     // Find or create product
@@ -73,8 +119,9 @@ function termburg_create_order($request) {
     }
     $item->set_name($product_name);
     $item->set_quantity($quantity);
-    $item->set_subtotal($amount * $quantity);
-    $item->set_total($amount * $quantity);
+    // The frontend sends amount as the final line total, not a unit price.
+    $item->set_subtotal($amount);
+    $item->set_total($amount);
     $order->add_item($item);
 
     // Set billing info
@@ -102,9 +149,12 @@ function termburg_create_order($request) {
     // Generate UUID for Dolphin
     $uuid = wp_generate_uuid4();
     $order->update_meta_data("_custom_uuid", $uuid);
+    $order->update_meta_data("_termburg_return_url", $return_url);
+    $order->update_meta_data("_termburg_purchase_date", $purchase_date);
 
     // Save order
     $order->save();
+    termburg_checkout_increment_transaction_count($purchase_date, $order->get_id());
 
     // Get payment URL
     $payment_url = "";
@@ -218,6 +268,143 @@ function termburg_checkout_contains($haystack, $needle) {
     }
 
     return stripos($haystack, $needle) !== false;
+}
+
+function termburg_checkout_is_group_promo($product_name) {
+    return termburg_checkout_contains($product_name, "Акция")
+        && (
+            termburg_checkout_contains($product_name, "2 взрослых")
+            || termburg_checkout_contains($product_name, "со мной")
+        );
+}
+
+function termburg_checkout_get_group_promo_expected_amount($product_name, $adults, $children) {
+    $slot = termburg_checkout_find_group_promo_pricing_slot($product_name);
+    if (!$slot) {
+        return null;
+    }
+
+    $adult_price = isset($slot["adult_price"]) ? floatval($slot["adult_price"]) : 0;
+    $child_price = termburg_checkout_get_child_under6_price();
+    if ($adult_price <= 0 || $child_price <= 0) {
+        return null;
+    }
+
+    return $adult_price * max(0, intval($adults)) + $child_price * max(0, intval($children));
+}
+
+function termburg_checkout_get_child_under6_price() {
+    $value = null;
+    if (function_exists("get_field")) {
+        $value = get_field("tb_child_under6", "option");
+    }
+    if ($value === null || $value === "") {
+        $value = get_option("options_tb_child_under6", 0);
+    }
+
+    return max(0, floatval($value));
+}
+
+function termburg_checkout_find_group_promo_pricing_slot($product_name) {
+    $groups = array();
+    if (function_exists("get_field")) {
+        $groups[] = get_field("tb_weekday_pricing", "option");
+        $groups[] = get_field("tb_weekend_pricing", "option");
+    }
+
+    foreach ($groups as $rows) {
+        if (!is_array($rows)) {
+            continue;
+        }
+
+        foreach ($rows as $row) {
+            if (!is_array($row) || empty($row["name"]) || !termburg_checkout_is_group_promo($row["name"])) {
+                continue;
+            }
+
+            if (termburg_checkout_contains($product_name, $row["name"])) {
+                return $row;
+            }
+        }
+    }
+
+    return null;
+}
+
+function termburg_checkout_normalize_limit_date($date) {
+    $date = sanitize_text_field((string) $date);
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+        return "";
+    }
+
+    list($year, $month, $day) = array_map('intval', explode('-', $date));
+    return checkdate($month, $day, $year) ? $date : "";
+}
+
+function termburg_checkout_get_transaction_limit($date) {
+    $date = termburg_checkout_normalize_limit_date($date);
+    if (!$date) {
+        return null;
+    }
+
+    $rows = array();
+    if (function_exists('get_field')) {
+        $rows = get_field('tb_transaction_limits', 'option');
+    }
+    if (!is_array($rows)) {
+        $rows = get_option('options_tb_transaction_limits', array());
+    }
+    if (!is_array($rows)) {
+        return null;
+    }
+
+    foreach ($rows as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+
+        $row_date = termburg_checkout_normalize_limit_date(isset($row['date']) ? $row['date'] : '');
+        $limit = isset($row['limit']) ? intval($row['limit']) : 0;
+        if ($row_date === $date && $limit > 0) {
+            return $limit;
+        }
+    }
+
+    return null;
+}
+
+function termburg_checkout_transaction_count_key($date) {
+    return 'termburg_transaction_count_' . termburg_checkout_normalize_limit_date($date);
+}
+
+function termburg_checkout_get_transaction_count($date) {
+    $key = termburg_checkout_transaction_count_key($date);
+    if ($key === 'termburg_transaction_count_') {
+        return 0;
+    }
+
+    return max(0, intval(get_option($key, 0)));
+}
+
+function termburg_checkout_increment_transaction_count($date, $order_id) {
+    $date = termburg_checkout_normalize_limit_date($date);
+    if (!$date || !$order_id) {
+        return;
+    }
+
+    $order = wc_get_order($order_id);
+    if ($order instanceof WC_Order && $order->get_meta('_termburg_transaction_limit_counted')) {
+        return;
+    }
+
+    $key = termburg_checkout_transaction_count_key($date);
+    $count = termburg_checkout_get_transaction_count($date) + 1;
+    update_option($key, $count, false);
+
+    if ($order instanceof WC_Order) {
+        $order->update_meta_data('_termburg_transaction_limit_counted', 1);
+        $order->save();
+    }
 }
 
 function termburg_get_user_from_token_checkout($request) {

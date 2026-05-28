@@ -7,13 +7,13 @@ import { useHero } from '@/hooks/useWordPressData';
 import EventCarousel from './TariffCarousel';
 import WinVisitModal from '@/components/shared/WinVisitModal';
 
-const SITE_URL = 'https://termburg.ceosivaev.ru';
+const SITE_URL = import.meta.env.VITE_SITE_URL || 'https://termburg45.ru';
 
 // Schema.org VideoObject for SEO
 const videoSchema = {
   '@context': 'https://schema.org',
   '@type': 'VideoObject',
-  name: 'Термбург — термальный комплекс в Москве',
+  name: 'Термбург — термальный комплекс в Зеленогорске',
   description: 'Виртуальная экскурсия по термальному комплексу Термбург. 12 видов парных, бассейны, SPA-процедуры и зоны отдыха.',
   thumbnailUrl: `${SITE_URL}/images/og-default.jpg`,
   uploadDate: '2024-01-01',

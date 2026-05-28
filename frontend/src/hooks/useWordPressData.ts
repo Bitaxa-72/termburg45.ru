@@ -117,6 +117,13 @@ export function useSchoolsContent() {
 
 export function useContactsContent() {
   return useAPI<WPContactsContent>(api.getContactsContent, {
+    mapEmbedUrl: 'https://yandex.ru/map-widget/v1/?um=constructor%3Aa5ff26733b9167607ea3603e7b5de084c83d18be6dfd491dacfa02efa516fffa&source=constructor',
+    contactInfo: {},
+    socialTitle: 'Мы в социальных сетях',
+    socialLinks: [
+      { label: 'VK', url: 'https://vk.com/club234323698', type: 'vk' },
+      { label: 'Max', url: 'https://max.ru/u/f9LHodD0cOI6sfpVks80RBneR0F0vcTuG1GR1uS9Qky2HrPEneRTITCt7Lg', type: 'max' },
+    ],
     howToGet: [],
     partnerDirections: [],
   });
@@ -133,13 +140,23 @@ export function useAboutContent() {
 export function useSettings() {
   return useAPI<WPSettings>(api.getSettings, {
     siteName: 'Термбург',
-    siteDescription: '',
+    siteDescription: 'Термальный комплекс в Зеленогорске',
     phone: '+7 (909) 167-47-46',
-    email: 'info@termburg.ru',
-    address: 'г. Москва, ул. Гурьянова, д. 30, 2 этаж',
-    metro: 'м. Печатники',
-    workingHours: 'Ежедневно с 9:00 до 23:00 (кроме 1-го пн месяца — сан. день)',
-    socialLinks: { vk: 'https://vk.com/termburg', telegram: '', instagram: '', youtube: '' },
+    email: 'info@termburg45.ru',
+    address: 'Красноярский край, г. Зеленогорск, ул. Парковая, 23',
+    metro: '',
+    workingHours: 'Скоро открытие',
+    socialLinks: {
+      vk: 'https://vk.com/club234323698',
+      max: 'https://max.ru/u/f9LHodD0cOI6sfpVks80RBneR0F0vcTuG1GR1uS9Qky2HrPEneRTITCt7Lg',
+      instagram: '',
+      youtube: '',
+    },
+    seo: {
+      domain: 'https://termburg45.ru',
+      title: 'Термбург Зеленогорск | термальный комплекс | Термы Зеленогорск',
+      description: 'Термбург в Зеленогорске — семейный термальный комплекс для отдыха, восстановления и банных традиций.',
+    },
   });
 }
 
@@ -148,11 +165,15 @@ export function useHeader() {
     logoUrl: '',
     brandText: 'ТЕРМБУРГ',
     city: {
-      primary: 'Москва',
-      address: 'ул. Гурьянова, д. 30',
-      secondary: 'Зеленогорск',
-      secondaryBadge: 'Скоро',
+      primary: 'Зеленогорск',
+      address: 'Красноярский край, г. Зеленогорск, ул. Парковая, 23',
+      secondary: 'Москва',
+      secondaryBadge: 'Открыт',
     },
+    cities: [
+      { name: 'Зеленогорск', active: true, status: 'none', showLabel: false, isLink: false },
+      { name: 'Москва', active: false, status: 'badge', label: 'Открыт', showLabel: true, isLink: true, url: 'https://termburg.ru', openInNewTab: true },
+    ],
     nav: {
       about: 'О комплексе',
       aboutPage: 'О Термбурге',
@@ -188,8 +209,8 @@ export function useHeader() {
       closeMenuAria: 'Закрыть меню',
     },
     links: {
-      max: 'https://max.ru/termburg',
-      vk: 'https://vk.com/termburg',
+      max: 'https://max.ru/u/f9LHodD0cOI6sfpVks80RBneR0F0vcTuG1GR1uS9Qky2HrPEneRTITCt7Lg',
+      vk: 'https://vk.com/club234323698',
     },
     phone: '+7 (909) 167-47-46',
   });
@@ -199,18 +220,17 @@ export function useFooter() {
   return useAPI<WPFooter>(api.getFooter, {
     logoUrl: '',
     brandText: 'ТЕРМБУРГ',
-    description: 'Термальный комплекс в Москве, район Печатники',
+    description: 'Термальный комплекс в Зеленогорске',
     contactsTitle: 'Контакты',
     phone: '+7 (909) 167-47-46',
-    email: 'info@termburg.ru',
-    address: 'г. Москва, ул. Гурьянова, д. 30, 2 этаж',
-    metro: 'м. Печатники',
-    workingHours: 'Ежедневно с 9:00 до 23:00 (кроме 1-го пн месяца — сан. день)',
+    email: 'info@termburg45.ru',
+    address: 'Красноярский край, г. Зеленогорск, ул. Парковая, 23',
+    metro: '',
+    workingHours: 'Скоро открытие',
     linksTitle: 'Мы онлайн',
     externalLinks: [
-      { label: 'ВКонтакте', url: 'https://vk.com/termburg' },
-      { label: 'Max', url: 'https://max.ru/termburg' },
-      { label: 'Дзен', url: 'https://dzen.ru/id/652f7beb5939720dfbfa6bc8' },
+      { label: 'ВКонтакте', url: 'https://vk.com/club234323698' },
+      { label: 'Max', url: 'https://max.ru/u/f9LHodD0cOI6sfpVks80RBneR0F0vcTuG1GR1uS9Qky2HrPEneRTITCt7Lg' },
     ],
     navTitle: 'Навигация',
     nav: {
@@ -227,6 +247,7 @@ export function useFooter() {
       contacts: 'Контакты',
     },
     mapTitle: 'На карте',
+    mapEmbedUrl: 'https://yandex.ru/map-widget/v1/?um=constructor%3Aa5ff26733b9167607ea3603e7b5de084c83d18be6dfd491dacfa02efa516fffa&source=constructor',
     bottomLinks: {
       partners: 'Сотрудничество',
       careers: 'Вакансии',
@@ -246,10 +267,10 @@ export function useHero() {
     description: 'Пространство энергии, гармонии и заботы о вашем здоровье',
     primaryButtonText: 'Хочу пойти',
     secondaryButtonText: 'Узнать больше',
-    bottomText: 'Ежедневно 9:00–23:00 (1-й пн месяца — сан. день) · г. Москва, ул. Гурьянова, д. 30, 2 этаж · м. Печатники',
+    bottomText: 'Скоро открытие · ул. Парковая, 23 · Термбург',
     ticker: {
       label: 'Инфо',
-      text: 'Режим работы: ежедневно 9:00–23:00 (1-й понедельник месяца — санитарный день)    ●    Адрес: Москва, ул. Гурьянова 30, Серф Плаза, 2 этаж, м. Печатники    ●    Телефон: +7 (909) 167-47-46    ●    Школа плавания для детей — запись по телефону',
+      text: 'Термбург Зеленогорск готовится к открытию    ●    Следите за новостями и расписанием    ●    Телефон: +7 (909) 167-47-46',
     },
     slides: [],
   });

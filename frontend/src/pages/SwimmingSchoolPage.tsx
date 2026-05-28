@@ -9,7 +9,7 @@ import { swimmingSchool, type SchoolProgram } from '@/data/services';
 import { usePageContent, useSchoolsContent } from '@/hooks/useWordPressData';
 import WPContentBlocks from '@/components/shared/WPContentBlocks'; /* WP_PAGE_CONTENT_HOOK */
 
-const SITE_URL = 'https://termburg.ceosivaev.ru';
+const SITE_URL = import.meta.env.VITE_SITE_URL || 'https://termburg45.ru';
 
 const advantages = [
   'Тёплый термальный бассейн круглый год',
@@ -146,8 +146,9 @@ export default function SwimmingSchoolPage() {
         name: 'Термбург',
         address: {
           '@type': 'PostalAddress',
-          streetAddress: 'ул. Гурьянова, д. 30',
-          addressLocality: 'Москва',
+          streetAddress: 'ул. Парковая, 23',
+          addressLocality: 'Зеленогорск',
+          addressRegion: 'Красноярский край',
           addressCountry: 'RU',
         },
       },

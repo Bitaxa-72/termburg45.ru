@@ -25,6 +25,7 @@ import WPContentBlocks from '@/components/shared/WPContentBlocks'; /* WP_PAGE_CO
 // Get image maps from centralized location
 const spaImages = getSpaImageMap();
 const steamImages = getSteamImageMap();
+const SHOW_TEMPORARILY_DISABLED_SERVICES = false;
 
 function ServiceCard({
   service,
@@ -293,90 +294,94 @@ export default function ServicesPage() {
         </div>
       </Section>
 
-      {/* What to bring + Procedure time notice + Steam services */}
-      <Section warm>
-        <div className="grid md:grid-cols-2 gap-6 mb-10">
-          {/* What to bring */}
-          <div id="what-to-bring" className="rounded-2xl bg-surface border border-border/50 p-6 scroll-mt-24">
-            <div className="flex items-center gap-2 mb-4">
-              <Info className="w-5 h-5 text-sky-500" />
-              <h3 className="font-heading text-lg font-bold text-text-primary">Не забудьте взять с собой</h3>
-            </div>
-            <ul className="space-y-2.5">
-              {[
-                'Полотенце',
-                'Купальник',
-                'Шлёпки или резиновые тапочки',
-                'Мочалка, шампунь, гель для душа',
-                'Расчёска',
-                'Полотенце для головы или банную шапочку',
-              ].map((item) => (
-                <li key={item} className="flex items-center gap-2.5 text-sm text-text-secondary">
-                  <CheckCircle2 className="w-4 h-4 text-sky-500 flex-shrink-0" />
-                  {item}
-                </li>
-              ))}
-            </ul>
-            <p className="text-xs text-text-secondary/70 mt-4 pt-3 border-t border-border/50">
-              Если вы что-то забудете — не переживайте! Всё можно приобрести на ресепшен.
-            </p>
-          </div>
-
-          {/* Procedure time notice */}
-          <div className="flex flex-col gap-4">
-            <div className="rounded-2xl bg-emerald-50 border border-emerald-200/50 p-6 flex-1">
-              <div className="flex items-center gap-2 mb-3">
-                <CheckCircle className="w-5 h-5 text-emerald-600" />
-                <h3 className="font-heading text-lg font-bold text-emerald-800">Важно знать</h3>
+      {SHOW_TEMPORARILY_DISABLED_SERVICES && (
+        <>
+          {/* What to bring + Procedure time notice + Steam services */}
+          <Section warm>
+            <div className="grid md:grid-cols-2 gap-6 mb-10">
+              {/* What to bring */}
+              <div id="what-to-bring" className="rounded-2xl bg-surface border border-border/50 p-6 scroll-mt-24">
+                <div className="flex items-center gap-2 mb-4">
+                  <Info className="w-5 h-5 text-sky-500" />
+                  <h3 className="font-heading text-lg font-bold text-text-primary">Не забудьте взять с собой</h3>
+                </div>
+                <ul className="space-y-2.5">
+                  {[
+                    'Полотенце',
+                    'Купальник',
+                    'Шлёпки или резиновые тапочки',
+                    'Мочалка, шампунь, гель для душа',
+                    'Расчёска',
+                    'Полотенце для головы или банную шапочку',
+                  ].map((item) => (
+                    <li key={item} className="flex items-center gap-2.5 text-sm text-text-secondary">
+                      <CheckCircle2 className="w-4 h-4 text-sky-500 flex-shrink-0" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-text-secondary/70 mt-4 pt-3 border-t border-border/50">
+                  Если вы что-то забудете — не переживайте! Всё можно приобрести на ресепшен.
+                </p>
               </div>
-              <p className="text-sm text-emerald-800/80 leading-relaxed">
-                Мы не дарим час сверху — мы <strong>замораживаем ваше время посещения</strong> на тех процедурах, где это предусмотрено. Пока идёт процедура, ваш браслет «стоит на паузе», и оплаченное время не расходуется.
-              </p>
+
+              {/* Procedure time notice */}
+              <div className="flex flex-col gap-4">
+                <div className="rounded-2xl bg-emerald-50 border border-emerald-200/50 p-6 flex-1">
+                  <div className="flex items-center gap-2 mb-3">
+                    <CheckCircle className="w-5 h-5 text-emerald-600" />
+                    <h3 className="font-heading text-lg font-bold text-emerald-800">Важно знать</h3>
+                  </div>
+                  <p className="text-sm text-emerald-800/80 leading-relaxed">
+                    Мы не дарим час сверху — мы <strong>замораживаем ваше время посещения</strong> на тех процедурах, где это предусмотрено. Пока идёт процедура, ваш браслет «стоит на паузе», и оплаченное время не расходуется.
+                  </p>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
 
-        {/* Steam services - сразу после важно знать */}
-        <div className="mb-4">
-          <h2 className="font-heading text-2xl md:text-3xl font-bold text-text-primary mb-2">Парения</h2>
-          <p className="text-text-secondary">Индивидуальные и групповые программы парения от наших мастеров</p>
-        </div>
-        <div className="mb-6 flex items-center gap-2 text-primary">
-          <Waves className="h-5 w-5" />
-          <span className="text-sm font-medium">Авторские методики от опытных банщиков</span>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {steamServices.map((service) => (
-            <ServiceCard
-              key={service.id}
-              service={service}
-              image={allImages[service.id]}
-              onClick={() => openModal(service)}
-            />
-          ))}
-        </div>
-      </Section>
+            {/* Steam services - сразу после важно знать */}
+            <div className="mb-4">
+              <h2 className="font-heading text-2xl md:text-3xl font-bold text-text-primary mb-2">Парения</h2>
+              <p className="text-text-secondary">Индивидуальные и групповые программы парения от наших мастеров</p>
+            </div>
+            <div className="mb-6 flex items-center gap-2 text-primary">
+              <Waves className="h-5 w-5" />
+              <span className="text-sm font-medium">Авторские методики от опытных банщиков</span>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {steamServices.map((service) => (
+                <ServiceCard
+                  key={service.id}
+                  service={service}
+                  image={allImages[service.id]}
+                  onClick={() => openModal(service)}
+                />
+              ))}
+            </div>
+          </Section>
 
-      {/* SPA services */}
-      <Section
-        title="SPA-процедуры"
-        subtitle="Профессиональные процедуры для глубокого расслабления и восстановления"
-      >
-        <div className="mb-6 flex items-center gap-2 text-accent">
-          <Sparkles className="h-5 w-5" />
-          <span className="text-sm font-medium">Записывайтесь заранее — количество мест ограничено</span>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {spaServices.map((service) => (
-            <ServiceCard
-              key={service.id}
-              service={service}
-              image={allImages[service.id]}
-              onClick={() => openModal(service)}
-            />
-          ))}
-        </div>
-      </Section>
+          {/* SPA services */}
+          <Section
+            title="SPA-процедуры"
+            subtitle="Профессиональные процедуры для глубокого расслабления и восстановления"
+          >
+            <div className="mb-6 flex items-center gap-2 text-accent">
+              <Sparkles className="h-5 w-5" />
+              <span className="text-sm font-medium">Записывайтесь заранее — количество мест ограничено</span>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {spaServices.map((service) => (
+                <ServiceCard
+                  key={service.id}
+                  service={service}
+                  image={allImages[service.id]}
+                  onClick={() => openModal(service)}
+                />
+              ))}
+            </div>
+          </Section>
+        </>
+      )}
 
       {/* Купить */}
       <Section warm>

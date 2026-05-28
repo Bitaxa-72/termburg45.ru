@@ -1,19 +1,17 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { X, Minus, Plus, Phone, CheckCircle, ChevronDown, CheckCircle2, Info, Ticket } from 'lucide-react';
+import { X, Minus, Plus, Phone, CheckCircle, ChevronDown, CheckCircle2, Info, Ticket, AlertCircle, Loader2 } from 'lucide-react';
 import { useBooking } from '@/context/BookingContext';
 import CertificateConfigurator from '@/components/shared/CertificateConfigurator';
-import { weekdayPricing as localWeekdayPricing, weekendPricing as localWeekendPricing, subscriptions as localSubscriptions, type PricingSlot, type Subscription } from '@/data/pricing';
+import type { PricingSlot, Subscription } from '@/data/pricing';
 import { steamServices as localSteamServices, massageServices as localMassageServices, spaServices as localSpaServices, type ServiceItem } from '@/data/services';
+import { getApiUrl, sanitizePricingResponse } from '@/api/wordpress';
+import { wpServiceItems } from '@/utils/wpServices';
+import { findPricingSlot, getDefaultTariffId, getTariffLabel, getTariffOptions, isGroupPromoTariffId, isGroupPromoTariffLabel } from '@/utils/pricingTariffs';
 
 type BookingType = 'steaming' | 'massage' | 'spa' | 'visit' | 'certificate' | 'subscription';
 
-const tariffOptions = [
-  { id: '1h', label: '1 час' },
-  { id: '2h', label: '2 часа' },
-  { id: '3h', label: '3 часа' },
-  { id: '4h', label: '4 часа' },
-  { id: 'unlimited', label: 'Безлимит на день' },
-];
+const TEMPORARILY_HIDDEN_BOOKING_TYPES = new Set<BookingType>(['steaming', 'massage', 'spa']);
+const EMPTY_BOOKING_MODAL_TEXT = {};
 
 const localCertImages = [
   { id: 'pool', src: '/images/complex/pool.webp', label: 'Бассейн' },
@@ -24,6 +22,28 @@ const localCertImages = [
 
 // Will be overridden by WP data in component
 let certificateImages = localCertImages;
+
+function normalizePricingSlots(slots: PricingSlot[] | undefined): PricingSlot[] {
+  if (!Array.isArray(slots)) return [];
+
+  return slots.map((slot) => ({
+    ...slot,
+    id: String(slot.id),
+    adultPrice: Number(slot.adultPrice) || 0,
+    childPrice: Number(slot.childPrice) || 0,
+  }));
+}
+
+function normalizeSubscriptions(items: Subscription[] | undefined): Subscription[] {
+  if (!Array.isArray(items)) return [];
+
+  return items.map((item) => ({
+    ...item,
+    id: String(item.id),
+    adultPrice: Number(item.adultPrice) || 0,
+    discount: Number(item.discount) || 0,
+  }));
+}
 
 function formatPhone(value: string): string {
   const digits = value.replace(/\D/g, '');
@@ -49,16 +69,21 @@ function isSpecialWeekendDate(dateStr: string, specialWeekendDates: Set<string>)
   return dateStr !== '' && specialWeekendDates.has(dateStr);
 }
 
-function getTomorrow() {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return d.toISOString().split('T')[0];
+function formatDateInputValue(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getToday() {
+  return formatDateInputValue(new Date());
 }
 
 function getMaxDate() {
   const d = new Date();
   d.setDate(d.getDate() + 90);
-  return d.toISOString().split('T')[0];
+  return formatDateInputValue(d);
 }
 
 export default function BookingModal() {
@@ -68,7 +93,7 @@ export default function BookingModal() {
   const [certImgs, setCertImgs] = useState(localCertImages);
   useEffect(() => {
     let active = true;
-    window.fetch(['/wp-json', '/termburg', '/v1', '/certificates'].join(''))
+    window.fetch(getApiUrl('/certificates'))
       .then(r => r.ok ? r.json() : null)
       .then((data: any) => {
         if (!active || !Array.isArray(data) || data.length === 0) return;
@@ -84,35 +109,60 @@ export default function BookingModal() {
     return () => { active = false; };
   }, []);
 
-  // WP pricing data with local fallback
+  // WP pricing data only: empty ACF means empty modal sections.
   const [wpPricing, setWpPricing] = useState<any>(null);
   const [wpServices, setWpServices] = useState<any>(null);
   useEffect(() => {
     let cancelled = false;
-    fetch('/wp-json/termburg/v1/pricing')
+    fetch(getApiUrl('/pricing'))
       .then(r => r.ok ? r.json() : null)
-      .then(data => { if (!cancelled && data) setWpPricing(data); })
+      .then(data => { if (!cancelled && data) setWpPricing(sanitizePricingResponse(data)); })
       .catch(() => {});
-    fetch('/wp-json/termburg/v1/services')
+    fetch(getApiUrl('/services-list'))
       .then(r => r.ok ? r.json() : null)
       .then(data => { if (!cancelled && data) setWpServices(data); })
       .catch(() => {});
     return () => { cancelled = true; };
   }, []);
-  const weekdayPricing: PricingSlot[] = wpPricing?.weekday || localWeekdayPricing;
-  const weekendPricing: PricingSlot[] = wpPricing?.weekend || localWeekendPricing;
+  const weekdayPricing: PricingSlot[] = normalizePricingSlots(wpPricing?.weekday);
+  const weekendPricing: PricingSlot[] = normalizePricingSlots(wpPricing?.weekend);
   const specialWeekendDates = useMemo(
     () => new Set<string>(Array.isArray(wpPricing?.specialWeekendDates) ? wpPricing.specialWeekendDates : []),
     [wpPricing]
   );
-  const subscriptions: Subscription[] = wpPricing?.subscriptions?.length ? wpPricing.subscriptions : localSubscriptions;
-  const steamServices: ServiceItem[] = wpServices?.steam || localSteamServices;
-  const massageServices: ServiceItem[] = wpServices?.massage || localMassageServices;
-  const spaServices: ServiceItem[] = wpServices?.spa || localSpaServices;
-  const [step, setStep] = useState<'form' | 'success'>('form');
+  const subscriptions: Subscription[] = normalizeSubscriptions(wpPricing?.subscriptions);
+  const modalText = wpPricing?.pricingContent?.bookingModal ?? EMPTY_BOOKING_MODAL_TEXT;
+  const steamServices: ServiceItem[] = wpServiceItems(wpServices, 'steam', localSteamServices);
+  const massageServices: ServiceItem[] = wpServiceItems(wpServices, 'massage', localMassageServices);
+  const spaServices: ServiceItem[] = wpServiceItems(wpServices, 'spa', localSpaServices);
+  const tariffOptions = useMemo(
+    () => getTariffOptions(weekdayPricing, weekendPricing),
+    [weekdayPricing, weekendPricing]
+  );
+  const defaultTariffId = useMemo(() => getDefaultTariffId(tariffOptions), [tariffOptions]);
+  const hasVisitTariffs = tariffOptions.length > 0;
+  const childUnder6Price = wpPricing?.childUnder6 ?? 0;
+  const bookingTypeOptions = useMemo<Array<{ id: BookingType; label: string }>>(() => ([
+    { id: 'visit', label: modalText.visitLabel || 'Посещение' },
+    { id: 'steaming', label: modalText.steamingLabel || 'Парение' },
+    { id: 'massage', label: modalText.massageLabel || 'Массаж' },
+    { id: 'spa', label: modalText.spaLabel || 'Спа' },
+    { id: 'certificate', label: modalText.certificateLabel || 'Сертификат' },
+    { id: 'subscription', label: modalText.subscriptionLabel || 'Абонемент' },
+  ] as Array<{ id: BookingType; label: string }>)
+    .filter((opt) => !TEMPORARILY_HIDDEN_BOOKING_TYPES.has(opt.id))
+    .filter((opt) => opt.id !== 'visit' || hasVisitTariffs)
+    .filter((opt) => opt.id !== 'subscription' || subscriptions.length > 0),
+  [modalText, hasVisitTariffs, subscriptions.length]);
+  const initialBookingType = useMemo<BookingType>(() => {
+    return bookingTypeOptions.some((option) => option.id === 'visit')
+      ? 'visit'
+      : bookingTypeOptions[0]?.id ?? 'certificate';
+  }, [bookingTypeOptions]);
+  const [step, setStep] = useState<'form' | 'success' | 'error'>('form');
   const [bookingType, setBookingType] = useState<BookingType>('visit');
   const [date, setDate] = useState('');
-  const [tariff, setTariff] = useState('unlimited');
+  const [tariff, setTariff] = useState(defaultTariffId);
   const [adults, setAdults] = useState(1);
   const [children, setChildren] = useState(0);
   const [name, setName] = useState('');
@@ -124,14 +174,74 @@ export default function BookingModal() {
   const [certImage, setCertImage] = useState(certificateImages[0].id);
   const [certAmount, setCertAmount] = useState<number | ''>('');
   const [certWish, setCertWish] = useState('');
-  const [selectedSub, setSelectedSub] = useState(subscriptions[0].id);
+  const [selectedSub, setSelectedSub] = useState(subscriptions[0]?.id ?? '');
   const [canScrollDown, setCanScrollDown] = useState(false);
   const [showWhatToBring, setShowWhatToBring] = useState(false);
   const [fridayTime, setFridayTime] = useState<'before18' | 'after18'>('before18');
   const [addVisit, setAddVisit] = useState(false);
-  const [visitTariff, setVisitTariff] = useState('unlimited');
+  const [visitTariff, setVisitTariff] = useState(defaultTariffId);
   const [visitDate, setVisitDate] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorTitle, setErrorTitle] = useState('Ошибка');
+  const [errorMessage, setErrorMessage] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!bookingTypeOptions.some((option) => option.id === bookingType)) {
+      setBookingType(initialBookingType);
+    }
+  }, [bookingType, bookingTypeOptions, initialBookingType]);
+
+  useEffect(() => {
+    if (bookingOpen && bookingTypeOptions.some((option) => option.id === 'visit')) {
+      setBookingType('visit');
+    }
+  }, [bookingOpen, hasVisitTariffs, bookingTypeOptions]);
+
+  useEffect(() => {
+    if (!hasVisitTariffs) {
+      setTariff('');
+      setVisitTariff('');
+      setAddVisit(false);
+      return;
+    }
+
+    if (!tariffOptions.some((option) => option.id === tariff)) {
+      setTariff(defaultTariffId);
+    }
+    if (!tariffOptions.some((option) => option.id === visitTariff)) {
+      setVisitTariff(defaultTariffId);
+    }
+  }, [defaultTariffId, hasVisitTariffs, tariff, tariffOptions, visitTariff]);
+
+  useEffect(() => {
+    if (subscriptions.length === 0) {
+      setSelectedSub('');
+      return;
+    }
+
+    if (!subscriptions.some((sub) => sub.id === selectedSub)) {
+      setSelectedSub(subscriptions[0].id);
+    }
+  }, [selectedSub, subscriptions]);
+
+  useEffect(() => {
+    if (steamServices.length > 0 && !steamServices.some((service) => service.id === selectedSteam)) {
+      setSelectedSteam(steamServices[0].id);
+    }
+  }, [selectedSteam, steamServices]);
+
+  useEffect(() => {
+    if (massageServices.length > 0 && !massageServices.some((service) => service.id === selectedMassage)) {
+      setSelectedMassage(massageServices[0].id);
+    }
+  }, [selectedMassage, massageServices]);
+
+  useEffect(() => {
+    if (spaServices.length > 0 && !spaServices.some((service) => service.id === selectedSpa)) {
+      setSelectedSpa(spaServices[0].id);
+    }
+  }, [selectedSpa, spaServices]);
 
   const whatToBringItems = [
     'Полотенце',
@@ -142,6 +252,63 @@ export default function BookingModal() {
     'Полотенце для головы или банную шапочку',
   ];
 
+  const isVisitGroupPromo = bookingType === 'visit' && isGroupPromoTariffId(tariffOptions, tariff);
+  const visitGuestCount = adults + children;
+
+  const setGroupPromoGuests = (nextAdults: number) => {
+    const safeAdults = Math.min(3, Math.max(1, nextAdults));
+    setAdults(safeAdults);
+    setChildren(3 - safeAdults);
+  };
+
+  const handleVisitTariffChange = (tariffId: string, label: string) => {
+    setTariff(tariffId);
+    if (isGroupPromoTariffLabel(label)) {
+      setAdults(3);
+      setChildren(0);
+    }
+  };
+
+  const decreaseVisitAdults = () => {
+    if (isVisitGroupPromo) {
+      setGroupPromoGuests(adults - 1);
+      return;
+    }
+    setAdults(Math.max(1, adults - 1));
+  };
+
+  const increaseVisitAdults = () => {
+    if (isVisitGroupPromo) {
+      setGroupPromoGuests(adults + 1);
+      return;
+    }
+    setAdults(Math.min(10, adults + 1));
+  };
+
+  const decreaseVisitChildren = () => {
+    if (isVisitGroupPromo) {
+      setGroupPromoGuests(adults + 1);
+      return;
+    }
+    setChildren(Math.max(0, children - 1));
+  };
+
+  const increaseVisitChildren = () => {
+    if (isVisitGroupPromo) {
+      setGroupPromoGuests(adults - 1);
+      return;
+    }
+    setChildren(Math.min(5, children + 1));
+  };
+
+  useEffect(() => {
+    if (!isVisitGroupPromo) return;
+    if (visitGuestCount !== 3 || adults < 1) {
+      setAdults(3);
+      setChildren(0);
+    }
+  }, [isVisitGroupPromo, visitGuestCount, adults]);
+
   // Расчёт стоимости посещения для услуг
   const visitPrice = useMemo(() => {
     if (!addVisit || !visitDate) return 0;
@@ -149,16 +316,9 @@ export default function BookingModal() {
       || isWeekend(visitDate)
       || (isFriday(visitDate) && fridayTime === 'after18');
     const pricing = useWeekendPricing ? weekendPricing : weekdayPricing;
-    const nameMap: Record<string, string> = {
-      '1h': '1 час',
-      '2h': '2 часа',
-      '3h': '3 часа',
-      '4h': '4 часа',
-      unlimited: 'Безлимит на день',
-    };
-    const slot = pricing.find((s) => s.name === nameMap[visitTariff]);
+    const slot = findPricingSlot(pricing, visitTariff, tariffOptions);
     return slot?.adultPrice ?? 0;
-  }, [addVisit, visitDate, visitTariff, fridayTime, specialWeekendDates, weekendPricing, weekdayPricing]);
+  }, [addVisit, visitDate, visitTariff, fridayTime, specialWeekendDates, weekendPricing, weekdayPricing, tariffOptions]);
 
   const total = useMemo(() => {
     if (bookingType === 'certificate') {
@@ -186,21 +346,68 @@ export default function BookingModal() {
       || isWeekend(date)
       || (isFriday(date) && fridayTime === 'after18');
     const pricing = useWeekendPricing ? weekendPricing : weekdayPricing;
-    const nameMap: Record<string, string> = {
-      '1h': '1 час',
-      '2h': '2 часа',
-      '3h': '3 часа',
-      '4h': '4 часа',
-      unlimited: 'Безлимит на день',
-    };
-    const slot = pricing.find((s) => s.name === nameMap[tariff]);
+    const slot = findPricingSlot(pricing, tariff, tariffOptions);
     if (!slot) return 0;
-    return slot.adultPrice * adults + slot.childPrice * children;
-  }, [bookingType, date, tariff, adults, children, selectedSub, fridayTime, selectedSteam, selectedMassage, selectedSpa, certAmount, visitPrice, specialWeekendDates, weekendPricing, weekdayPricing]);
+    const effectiveChildPrice = childUnder6Price > 0 ? childUnder6Price : slot.childPrice;
+    return slot.adultPrice * adults + effectiveChildPrice * children;
+  }, [bookingType, date, tariff, adults, children, selectedSub, fridayTime, selectedSteam, selectedMassage, selectedSpa, certAmount, visitPrice, specialWeekendDates, weekendPricing, weekdayPricing, tariffOptions, childUnder6Price]);
+
+  const selectedSteamItem = steamServices.find((s) => s.id === selectedSteam);
+  const selectedMassageItem = massageServices.find((s) => s.id === selectedMassage);
+  const selectedSpaItem = spaServices.find((s) => s.id === selectedSpa);
+  const selectedSubscription = subscriptions.find((s) => s.id === selectedSub);
+
+  const selectedServiceItem =
+    bookingType === 'steaming' ? selectedSteamItem :
+    bookingType === 'massage' ? selectedMassageItem :
+    bookingType === 'spa' ? selectedSpaItem :
+    null;
+
+  const checkoutVisitDate = bookingType === 'visit' ? date : (addVisit ? visitDate : '');
+  const checkoutQuantity = bookingType === 'visit' ? (adults + children || 1) : 1;
+  const checkoutName = (() => {
+    if (bookingType === 'visit') {
+      return `Входной билет (${getTariffLabel(tariffOptions, tariff) || tariff})`;
+    }
+    if (selectedServiceItem) {
+      const visitLabel = addVisit && visitDate ? ` + входной билет (${getTariffLabel(tariffOptions, visitTariff) || visitTariff})` : '';
+      return `${selectedServiceItem.name}${visitLabel}`;
+    }
+    if (bookingType === 'subscription' && selectedSubscription) {
+      return `Абонемент «${selectedSubscription.name}»`;
+    }
+    if (bookingType === 'certificate') {
+      return `Сертификат ${certAmount} ₽`;
+    }
+    return 'Заказ Termburg';
+  })();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsSubmitting(true);
+    setErrorTitle('Ошибка');
+    setErrorMessage('');
+
     try {
+      if (bookingType === 'visit' && !date) {
+        throw new Error('Выберите дату посещения');
+      }
+      if (isVisitGroupPromo && (visitGuestCount !== 3 || adults < 1)) {
+        throw new Error('Акционный тариф доступен ровно на 3 гостей, минимум один гость должен быть взрослым');
+      }
+      if ((bookingType === 'steaming' || bookingType === 'massage' || bookingType === 'spa') && !selectedServiceItem) {
+        throw new Error('Выберите услугу');
+      }
+      if ((bookingType === 'steaming' || bookingType === 'massage' || bookingType === 'spa') && addVisit && !visitDate) {
+        throw new Error('Выберите дату посещения для входного билета');
+      }
+      if (bookingType === 'subscription' && !selectedSubscription) {
+        throw new Error('Выберите абонемент');
+      }
+      if (total <= 0) {
+        throw new Error('Не удалось определить стоимость заказа');
+      }
+
       const response = await fetch('/wp-json/termburg/v1/checkout/create', {
         method: 'POST',
         headers: {
@@ -208,17 +415,25 @@ export default function BookingModal() {
           ...(localStorage.getItem('termburg_token') ? { Authorization: `Bearer ${localStorage.getItem('termburg_token')}` } : {}),
         },
         body: JSON.stringify({
-          name: bookingType === 'visit' ? `Входной билет (${tariff === 'unlimited' ? 'Безлимит' : tariff})` : bookingType === 'steaming' ? selectedSteam : bookingType === 'massage' ? selectedMassage : bookingType === 'spa' ? selectedSpa : bookingType === 'certificate' ? `Сертификат ${certAmount} ₽` : `Абонемент`,
+          name: checkoutName,
           amount: total,
-          quantity: adults + children || 1,
+          quantity: checkoutQuantity,
+          adults: bookingType === 'visit' ? adults : undefined,
+          children: bookingType === 'visit' ? children : undefined,
           email: email,
           phone: phone,
           customerName: name,
+          visitDate: checkoutVisitDate || undefined,
           returnUrl: `${window.location.origin}/account?payment=success`,
         }),
       });
       const order = await response.json();
-      if (!response.ok) throw new Error(order.error || 'Ошибка');
+      if (!response.ok) {
+        if (order.code === 'transaction_limit_reached') {
+          setErrorTitle('Покупка временно недоступна');
+        }
+        throw new Error(order.error || 'Ошибка при создании заказа');
+      }
       if (order.paymentUrl) {
         window.location.href = order.paymentUrl;
       } else {
@@ -226,7 +441,10 @@ export default function BookingModal() {
       }
     } catch (err) {
       console.error('Checkout error:', err);
-      setStep('success');
+      setErrorMessage(err instanceof Error ? err.message : 'Произошла ошибка при оформлении заказа');
+      setStep('error');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -234,9 +452,9 @@ export default function BookingModal() {
     closeModal();
     setTimeout(() => {
       setStep('form');
-      setBookingType('visit');
+      setBookingType(initialBookingType);
       setDate('');
-      setTariff('unlimited');
+      setTariff(defaultTariffId);
       setAdults(1);
       setChildren(0);
       setName('');
@@ -248,14 +466,17 @@ export default function BookingModal() {
       setCertImage(certificateImages[0].id);
       setCertAmount('');
       setCertWish('');
-      setSelectedSub(subscriptions[0].id);
+      setSelectedSub(subscriptions[0]?.id ?? '');
       setShowWhatToBring(false);
       setFridayTime('before18');
       setAddVisit(false);
-      setVisitTariff('unlimited');
+      setVisitTariff(defaultTariffId);
       setVisitDate('');
+      setIsSubmitting(false);
+      setErrorTitle('Ошибка');
+      setErrorMessage('');
     }, 300);
-  }, [closeModal]);
+  }, [closeModal, defaultTariffId, initialBookingType, subscriptions]);
 
   // Check if can scroll down
   const checkScroll = useCallback(() => {
@@ -307,7 +528,7 @@ export default function BookingModal() {
       >
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-white px-6 py-4 rounded-t-2xl">
-          <h2 id="booking-title" className="font-heading text-xl font-bold text-text-primary">Получу порцию счастья</h2>
+          <h2 id="booking-title" className="font-heading text-xl font-bold text-text-primary">{modalText.title || 'Получу порцию счастья'}</h2>
           <button onClick={handleClose} className="rounded-lg p-1.5 hover:bg-surface-warm transition-colors" aria-label="Закрыть">
             <X className="h-5 w-5 text-text-secondary" />
           </button>
@@ -317,16 +538,9 @@ export default function BookingModal() {
           <form onSubmit={handleSubmit} className="p-6 space-y-5">
             {/* Тип бронирования */}
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-text-secondary">Что хотите приобрести?</label>
+              <label className="mb-1.5 block text-sm font-medium text-text-secondary">{modalText.typeLabel || 'Что хотите приобрести?'}</label>
               <div className="grid grid-cols-3 gap-2">
-                {([
-                  { id: 'visit' as const, label: 'Посещение' },
-                  { id: 'steaming' as const, label: 'Парение' },
-                  { id: 'massage' as const, label: 'Массаж' },
-                  { id: 'spa' as const, label: 'Спа' },
-                  { id: 'certificate' as const, label: 'Сертификат' },
-                  { id: 'subscription' as const, label: 'Абонемент' },
-                ]).map((opt) => (
+                {bookingTypeOptions.map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
@@ -343,15 +557,15 @@ export default function BookingModal() {
               </div>
             </div>
 
-            {bookingType === 'visit' && (
+            {bookingType === 'visit' && hasVisitTariffs && (
               <>
                 {/* Дата */}
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-text-secondary">Дата посещения</label>
+                  <label className="mb-1.5 block text-sm font-medium text-text-secondary">{modalText.dateLabel || 'Дата посещения'}</label>
                   <input
                     type="date"
                     required
-                    min={getTomorrow()}
+                    min={getToday()}
                     max={getMaxDate()}
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
@@ -397,35 +611,41 @@ export default function BookingModal() {
 
                 {/* Тариф */}
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-text-secondary">Тариф</label>
+                  <label className="mb-1.5 block text-sm font-medium text-text-secondary">{modalText.tariffLabel || 'Тариф'}</label>
                   <div className="grid grid-cols-2 gap-2">
                     {tariffOptions.map((opt) => (
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => setTariff(opt.id)}
-                        className={`rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                        onClick={() => handleVisitTariffChange(opt.id, opt.label)}
+                        className={`rounded-xl px-3 py-2.5 text-sm font-medium text-center break-words transition-colors ${
                           tariff === opt.id
                             ? 'bg-primary text-white'
                             : 'bg-surface-warm text-text-secondary hover:bg-border'
-                        } ${opt.id === 'unlimited' ? 'col-span-2' : ''}`}
+                        } ${opt.duration >= 480 || opt.label.length > 18 ? 'col-span-2' : ''}`}
                       >
                         {opt.label}
                       </button>
                     ))}
                   </div>
+                  {isVisitGroupPromo && (
+                    <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                      Акционный тариф продается ровно на 3 гостей. Минимум один гость должен быть взрослым.
+                    </p>
+                  )}
                 </div>
 
                 {/* Гости */}
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-text-secondary">Гости</label>
+                  <label className="mb-1.5 block text-sm font-medium text-text-secondary">{modalText.guestsLabel || 'Гости'}</label>
                   <div className="space-y-3">
                     <div className="flex items-center justify-between rounded-xl border border-border bg-surface px-4 py-3">
-                      <span className="text-sm text-text-secondary">Взрослые</span>
+                      <span className="text-sm text-text-secondary">{modalText.adultsLabel || 'Взрослые'}</span>
                       <div className="flex items-center gap-3">
                         <button
                           type="button"
-                          onClick={() => setAdults(Math.max(1, adults - 1))}
+                          onClick={decreaseVisitAdults}
+                          disabled={adults <= 1}
                           className="flex h-8 w-8 items-center justify-center rounded-lg border border-border hover:bg-surface-warm transition-colors"
                           aria-label="Уменьшить количество взрослых"
                         >
@@ -434,7 +654,8 @@ export default function BookingModal() {
                         <span className="w-6 text-center font-medium text-text-primary">{adults}</span>
                         <button
                           type="button"
-                          onClick={() => setAdults(Math.min(10, adults + 1))}
+                          onClick={increaseVisitAdults}
+                          disabled={isVisitGroupPromo && adults >= 3}
                           className="flex h-8 w-8 items-center justify-center rounded-lg border border-border hover:bg-surface-warm transition-colors"
                           aria-label="Увеличить количество взрослых"
                         >
@@ -443,11 +664,12 @@ export default function BookingModal() {
                       </div>
                     </div>
                     <div className="flex items-center justify-between rounded-xl border border-border bg-surface px-4 py-3">
-                      <span className="text-sm text-text-secondary">Дети до 6 лет</span>
+                      <span className="text-sm text-text-secondary">{modalText.childrenLabel || 'Дети до 6 лет'}</span>
                       <div className="flex items-center gap-3">
                         <button
                           type="button"
-                          onClick={() => setChildren(Math.max(0, children - 1))}
+                          onClick={decreaseVisitChildren}
+                          disabled={children <= 0}
                           className="flex h-8 w-8 items-center justify-center rounded-lg border border-border hover:bg-surface-warm transition-colors"
                           aria-label="Уменьшить количество детей"
                         >
@@ -456,7 +678,8 @@ export default function BookingModal() {
                         <span className="w-6 text-center font-medium text-text-primary">{children}</span>
                         <button
                           type="button"
-                          onClick={() => setChildren(Math.min(5, children + 1))}
+                          onClick={increaseVisitChildren}
+                          disabled={isVisitGroupPromo && children >= 2}
                           className="flex h-8 w-8 items-center justify-center rounded-lg border border-border hover:bg-surface-warm transition-colors"
                           aria-label="Увеличить количество детей"
                         >
@@ -494,7 +717,7 @@ export default function BookingModal() {
                   ))}
                 </div>
                 {/* Добавить посещение */}
-                <div className="mt-3 space-y-3">
+                <div className={hasVisitTariffs ? 'mt-3 space-y-3' : 'hidden'}>
                   <label className="flex items-center gap-3 rounded-xl bg-amber-50 border border-amber-200/60 px-4 py-3 cursor-pointer transition-colors hover:bg-amber-100/50">
                     <input
                       type="checkbox"
@@ -511,11 +734,11 @@ export default function BookingModal() {
                   {addVisit && (
                     <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
                       <div>
-                        <label className="mb-1.5 block text-xs font-medium text-text-secondary">Дата посещения</label>
+                        <label className="mb-1.5 block text-xs font-medium text-text-secondary">{modalText.dateLabel || 'Дата посещения'}</label>
                         <input
                           type="date"
                           required
-                          min={getTomorrow()}
+                          min={getToday()}
                           value={visitDate}
                           onChange={(e) => setVisitDate(e.target.value)}
                           className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none"
@@ -528,7 +751,7 @@ export default function BookingModal() {
                         )}
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-xs font-medium text-text-secondary">Тариф</label>
+                        <label className="mb-1.5 block text-xs font-medium text-text-secondary">{modalText.tariffLabel || 'Тариф'}</label>
                         <div className="grid grid-cols-3 gap-1.5">
                           {tariffOptions.slice(0, 3).map((opt) => (
                             <button key={opt.id} type="button" onClick={() => setVisitTariff(opt.id)} className={`rounded-lg px-2 py-1.5 text-xs font-medium transition-colors ${visitTariff === opt.id ? 'bg-primary text-white' : 'bg-background text-text-secondary hover:bg-border'}`}>{opt.label}</button>
@@ -574,7 +797,7 @@ export default function BookingModal() {
                   ))}
                 </div>
                 {/* Добавить посещение */}
-                <div className="mt-3 space-y-3">
+                <div className={hasVisitTariffs ? 'mt-3 space-y-3' : 'hidden'}>
                   <label className="flex items-center gap-3 rounded-xl bg-amber-50 border border-amber-200/60 px-4 py-3 cursor-pointer transition-colors hover:bg-amber-100/50">
                     <input
                       type="checkbox"
@@ -591,11 +814,11 @@ export default function BookingModal() {
                   {addVisit && (
                     <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
                       <div>
-                        <label className="mb-1.5 block text-xs font-medium text-text-secondary">Дата посещения</label>
+                        <label className="mb-1.5 block text-xs font-medium text-text-secondary">{modalText.dateLabel || 'Дата посещения'}</label>
                         <input
                           type="date"
                           required
-                          min={getTomorrow()}
+                          min={getToday()}
                           value={visitDate}
                           onChange={(e) => setVisitDate(e.target.value)}
                           className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none"
@@ -608,7 +831,7 @@ export default function BookingModal() {
                         )}
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-xs font-medium text-text-secondary">Тариф</label>
+                        <label className="mb-1.5 block text-xs font-medium text-text-secondary">{modalText.tariffLabel || 'Тариф'}</label>
                         <div className="grid grid-cols-3 gap-1.5">
                           {tariffOptions.slice(0, 3).map((opt) => (
                             <button key={opt.id} type="button" onClick={() => setVisitTariff(opt.id)} className={`rounded-lg px-2 py-1.5 text-xs font-medium transition-colors ${visitTariff === opt.id ? 'bg-primary text-white' : 'bg-background text-text-secondary hover:bg-border'}`}>{opt.label}</button>
@@ -654,7 +877,7 @@ export default function BookingModal() {
                   ))}
                 </div>
                 {/* Добавить посещение */}
-                <div className="mt-3 space-y-3">
+                <div className={hasVisitTariffs ? 'mt-3 space-y-3' : 'hidden'}>
                   <label className="flex items-center gap-3 rounded-xl bg-amber-50 border border-amber-200/60 px-4 py-3 cursor-pointer transition-colors hover:bg-amber-100/50">
                     <input
                       type="checkbox"
@@ -671,11 +894,11 @@ export default function BookingModal() {
                   {addVisit && (
                     <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
                       <div>
-                        <label className="mb-1.5 block text-xs font-medium text-text-secondary">Дата посещения</label>
+                        <label className="mb-1.5 block text-xs font-medium text-text-secondary">{modalText.dateLabel || 'Дата посещения'}</label>
                         <input
                           type="date"
                           required
-                          min={getTomorrow()}
+                          min={getToday()}
                           value={visitDate}
                           onChange={(e) => setVisitDate(e.target.value)}
                           className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none"
@@ -688,7 +911,7 @@ export default function BookingModal() {
                         )}
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-xs font-medium text-text-secondary">Тариф</label>
+                        <label className="mb-1.5 block text-xs font-medium text-text-secondary">{modalText.tariffLabel || 'Тариф'}</label>
                         <div className="grid grid-cols-3 gap-1.5">
                           {tariffOptions.slice(0, 3).map((opt) => (
                             <button key={opt.id} type="button" onClick={() => setVisitTariff(opt.id)} className={`rounded-lg px-2 py-1.5 text-xs font-medium transition-colors ${visitTariff === opt.id ? 'bg-primary text-white' : 'bg-background text-text-secondary hover:bg-border'}`}>{opt.label}</button>
@@ -736,7 +959,7 @@ export default function BookingModal() {
               />
             )}
 
-            {bookingType === 'subscription' && (
+            {bookingType === 'subscription' && subscriptions.length > 0 && (
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-text-secondary">Выберите абонемент</label>
                 <div className="space-y-2">
@@ -766,35 +989,35 @@ export default function BookingModal() {
             {bookingType !== 'certificate' && (
             <div className="space-y-3">
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-text-secondary">Имя</label>
+                <label className="mb-1.5 block text-sm font-medium text-text-secondary">{modalText.nameLabel || 'Имя'}</label>
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Ваше имя"
+                  placeholder={modalText.namePlaceholder || 'Ваше имя'}
                   className="w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-text-primary placeholder:text-text-secondary/50 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-colors"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-text-secondary">Телефон</label>
+                <label className="mb-1.5 block text-sm font-medium text-text-secondary">{modalText.phoneLabel || 'Телефон'}</label>
                 <input
                   type="tel"
                   required
                   value={phone}
                   onChange={(e) => setPhone(formatPhone(e.target.value))}
-                  placeholder="+7 (___) ___-__-__"
+                  placeholder={modalText.phonePlaceholder || '+7 (___) ___-__-__'}
                   className="w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-text-primary placeholder:text-text-secondary/50 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-colors"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-text-secondary">Email (для чека)</label>
+                <label className="mb-1.5 block text-sm font-medium text-text-secondary">{modalText.emailLabel || 'Email (для чека)'}</label>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="your@email.ru"
+                  placeholder={modalText.emailPlaceholder || 'your@email.ru'}
                   className="w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-text-primary placeholder:text-text-secondary/50 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-colors"
                 />
               </div>
@@ -814,7 +1037,7 @@ export default function BookingModal() {
                   <p className="mt-1 text-xs text-text-secondary">
                     {adults} взр.{children > 0 ? ` + ${children} дет.` : ''} &middot;{' '}
                     {isSpecialWeekendDate(date, specialWeekendDates) || isWeekend(date) || (isFriday(date) && fridayTime === 'after18') ? 'выходной' : 'будни'} &middot;{' '}
-                    {tariffOptions.find((t) => t.id === tariff)?.label}
+                    {getTariffLabel(tariffOptions, tariff)}
                   </p>
                 )}
               </div>
@@ -824,9 +1047,17 @@ export default function BookingModal() {
             {bookingType !== 'certificate' && (
             <button
               type="submit"
-              className="w-full rounded-xl bg-primary px-6 py-3.5 text-base font-semibold text-white transition-colors hover:bg-primary-light active:brightness-90"
+              disabled={isSubmitting || total <= 0}
+              className="w-full rounded-xl bg-primary px-6 py-3.5 text-base font-semibold text-white transition-colors hover:bg-primary-light active:brightness-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Оплатить мою порцию счастья
+              {isSubmitting ? (
+                <span className="flex items-center justify-center gap-2">
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  Оформляем...
+                </span>
+              ) : (
+                modalText.submitLabel || 'Оплатить мою порцию счастья'
+              )}
             </button>
             )}
             <button
@@ -834,9 +1065,24 @@ export default function BookingModal() {
               onClick={() => setShowWhatToBring(true)}
               className="block w-full mt-3 text-center text-xs text-text-secondary/70 hover:text-primary transition-colors"
             >
-              Не забудьте взять с собой →
+              {modalText.whatToBringLabel || 'Не забудьте взять с собой →'}
             </button>
           </form>
+        ) : step === 'error' ? (
+          <div className="p-8 text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-100">
+              <AlertCircle className="h-8 w-8 text-red-500" />
+            </div>
+            <h3 className="mb-2 font-heading text-xl font-bold text-text-primary">{errorTitle}</h3>
+            <p className="mb-6 text-text-secondary">{errorMessage}</p>
+            <button
+              type="button"
+              onClick={() => setStep('form')}
+              className="w-full rounded-xl bg-primary px-6 py-3 text-base font-semibold text-white transition-colors hover:bg-primary-light"
+            >
+              Попробовать снова
+            </button>
+          </div>
         ) : (
           <div className="p-8 text-center">
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/10">
@@ -851,7 +1097,7 @@ export default function BookingModal() {
               onClick={() => setShowWhatToBring(true)}
               className="block w-full mb-6 text-center text-sm text-primary hover:underline transition-colors"
             >
-              Не забудьте взять с собой →
+              {modalText.whatToBringLabel || 'Не забудьте взять с собой →'}
             </button>
             <div>
               <button

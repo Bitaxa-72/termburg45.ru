@@ -2,8 +2,10 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { X, CheckCircle, Phone, Users, Baby, Ticket, ChevronDown, Calendar, Clock, Minus, Plus, UserPlus, Loader2, Eye, EyeOff, Copy, Check, AlertCircle, CreditCard } from 'lucide-react';
 import { useBooking } from '@/context/BookingContext';
 import { useAuth } from '@/context/AuthContext';
-import { weekdayPricing as localWeekdayPricing, weekendPricing as localWeekendPricing, type PricingSlot } from '@/data/pricing';
+import type { PricingSlot } from '@/data/pricing';
 import { bookingsApi, paymentsApi, type ServiceType } from '@/services/api';
+import { getApiUrl, sanitizePricingResponse } from '@/api/wordpress';
+import { findPricingSlot, getDefaultTariffId, getTariffLabel, getTariffOptions, isGroupPromoTariffId, type TariffOption } from '@/utils/pricingTariffs';
 
 // Generate random password
 function generatePassword(length = 12): string {
@@ -13,21 +15,16 @@ function generatePassword(length = 12): string {
 
 type TicketType = 'adult' | 'child';
 
-const tariffOptions = [
-  { id: '1h', label: '1 час', duration: 60 },
-  { id: '2h', label: '2 часа', duration: 120 },
-  { id: '3h', label: '3 часа', duration: 180 },
-  { id: '4h', label: '4 часа', duration: 240 },
-  { id: 'unlimited', label: 'Безлимит', duration: 480 },
-];
+function normalizePricingSlots(slots: PricingSlot[] | undefined): PricingSlot[] {
+  if (!Array.isArray(slots)) return [];
 
-const tariffNameMap: Record<string, string> = {
-  '1h': '1 час',
-  '2h': '2 часа',
-  '3h': '3 часа',
-  '4h': '4 часа',
-  unlimited: 'Безлимит на день',
-};
+  return slots.map((slot) => ({
+    ...slot,
+    id: String(slot.id),
+    adultPrice: Number(slot.adultPrice) || 0,
+    childPrice: Number(slot.childPrice) || 0,
+  }));
+}
 
 function isWeekend(dateStr: string) {
   const d = new Date(dateStr);
@@ -49,36 +46,55 @@ function isFridayWeekendTime(timeStr: string) {
   return Number(hours) * 60 + Number(minutes) >= 18 * 60;
 }
 
-function getTicketTariffId(itemName: string) {
+function getTicketTariffId(itemName: string, tariffOptions: TariffOption[]) {
   const lower = itemName.toLowerCase();
-  return tariffOptions.find((option) => lower.includes(option.label.toLowerCase()))?.id ?? 'unlimited';
+  return tariffOptions.find((option) => lower.includes(option.label.toLowerCase()))?.id
+    ?? getDefaultTariffId(tariffOptions);
 }
 
-function getTomorrow() {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return d.toISOString().split('T')[0];
+function formatDateInputValue(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getToday() {
+  return formatDateInputValue(new Date());
 }
 
 function getMaxDate() {
   const d = new Date();
   d.setDate(d.getDate() + 90);
-  return d.toISOString().split('T')[0];
+  return formatDateInputValue(d);
 }
 
 const SERVICE_KEYWORDS = ['парение', 'парения', 'spa', 'массаж', 'процедур', 'скраб', 'пилинг', 'обёртыван', 'пихтовый'];
 const TICKET_KEYWORDS = ['будни', 'выходные', 'час', 'безлимит'];
+const NON_VISIT_PURCHASE_KEYWORDS = ['абонемент', 'сертификат', 'бокс', 'мерч'];
 
-function isServicePurchase(itemName: string): boolean {
+function isNonVisitPurchase(itemName: string): boolean {
   const lower = itemName.toLowerCase();
-  if (TICKET_KEYWORDS.some((k) => lower.includes(k))) return false;
-  if (lower.includes('абонемент') || lower.includes('сертификат') || lower.includes('бокс') || lower.includes('мерч')) return false;
+  return NON_VISIT_PURCHASE_KEYWORDS.some((k) => lower.includes(k));
+}
+
+function hasServiceKeyword(itemName: string): boolean {
+  const lower = itemName.toLowerCase();
   return SERVICE_KEYWORDS.some((k) => lower.includes(k));
 }
 
-function isTicketPurchase(itemName: string): boolean {
+function isServicePurchase(itemName: string): boolean {
+  if (isNonVisitPurchase(itemName)) return false;
+  return hasServiceKeyword(itemName);
+}
+
+function isTicketPurchase(itemName: string, tariffOptions: TariffOption[]): boolean {
   const lower = itemName.toLowerCase();
-  return TICKET_KEYWORDS.some((k) => lower.includes(k));
+  if (isNonVisitPurchase(itemName)) return false;
+  if (hasServiceKeyword(itemName)) return false;
+
+  return TICKET_KEYWORDS.some((k) => lower.includes(k))
+    || tariffOptions.some((option) => lower.includes(option.label.toLowerCase()));
 }
 
 // Determine service type from item name
@@ -109,22 +125,33 @@ export default function PurchaseModal() {
   const { purchaseOpen, purchaseItem, closeModal } = useBooking();
   const { isAuthenticated, user, register } = useAuth();
 
-  // WP pricing data with local fallback
+  // WP pricing data only: empty ACF means no fallback tariffs.
   const [wpPricing, setWpPricing] = useState<any>(null);
   useEffect(() => {
     let cancelled = false;
-    fetch('/wp-json/termburg/v1/pricing')
+    fetch(getApiUrl('/pricing'))
       .then(r => r.ok ? r.json() : null)
-      .then(data => { if (!cancelled && data) setWpPricing(data); })
+      .then(data => { if (!cancelled && data) setWpPricing(sanitizePricingResponse(data)); })
       .catch(() => {});
     return () => { cancelled = true; };
   }, []);
-  const weekdayPricing: PricingSlot[] = wpPricing?.weekday || localWeekdayPricing;
-  const weekendPricing: PricingSlot[] = wpPricing?.weekend || localWeekendPricing;
+  const weekdayPricing: PricingSlot[] = normalizePricingSlots(wpPricing?.weekday);
+  const weekendPricing: PricingSlot[] = normalizePricingSlots(wpPricing?.weekend);
   const specialWeekendDates = useMemo(
     () => new Set<string>(Array.isArray(wpPricing?.specialWeekendDates) ? wpPricing.specialWeekendDates : []),
     [wpPricing]
   );
+  const pricingContent = wpPricing?.pricingContent ?? {};
+  const modalText = pricingContent.purchaseModal ?? {};
+  const tariffOptions = useMemo(
+    () => getTariffOptions(weekdayPricing, weekendPricing),
+    [weekdayPricing, weekendPricing]
+  );
+  const defaultTariffId = useMemo(() => getDefaultTariffId(tariffOptions), [tariffOptions]);
+  const hasVisitTariffs = tariffOptions.length > 0;
+  const childUnder6Price = wpPricing?.childUnder6 ?? 0;
+  const childNoteText = (modalText.childNote || pricingContent.childNote || 'Дети до 6 лет включительно — {price} ₽ безлимит')
+    .replace('{price}', childUnder6Price.toLocaleString('ru-RU'));
   const [step, setStep] = useState<'form' | 'processing' | 'success' | 'register' | 'error'>('form');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -154,23 +181,36 @@ export default function PurchaseModal() {
   const [ticketType, setTicketType] = useState<TicketType>('adult');
   const [addTicket, setAddTicket] = useState(false);
   const [ticketDate, setTicketDate] = useState('');
-  const [ticketTariff, setTicketTariff] = useState('unlimited');
+  const [ticketTariff, setTicketTariff] = useState(defaultTariffId);
   const [fridayTime, setFridayTime] = useState<'before18' | 'after18'>('before18');
   const [adults, setAdults] = useState(1);
   const [children, setChildren] = useState(0);
   const [canScrollDown, setCanScrollDown] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    if (!hasVisitTariffs) {
+      setTicketTariff('');
+      setAddTicket(false);
+      return;
+    }
+
+    if (!tariffOptions.some((option) => option.id === ticketTariff)) {
+      setTicketTariff(defaultTariffId);
+    }
+  }, [defaultTariffId, hasVisitTariffs, tariffOptions, ticketTariff]);
+
   // Payment state
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [errorTitle, setErrorTitle] = useState('Ошибка');
   const [bookingId, setBookingId] = useState<string | null>(null);
 
   const isCertificate = purchaseItem?.name.toLowerCase().includes('сертификат') ?? false;
-  const isTicket = purchaseItem ? isTicketPurchase(purchaseItem.name) : false;
+  const isTicket = purchaseItem ? isTicketPurchase(purchaseItem.name, tariffOptions) : false;
   const mainTicketTariff = useMemo(
-    () => purchaseItem && isTicket ? getTicketTariffId(purchaseItem.name) : 'unlimited',
-    [purchaseItem, isTicket]
+    () => purchaseItem && isTicket ? getTicketTariffId(purchaseItem.name, tariffOptions) : defaultTariffId,
+    [purchaseItem, isTicket, tariffOptions, defaultTariffId]
   );
   const useWeekendPricingForMainTicket = isTicket && (
     isSpecialWeekendDate(visitDate, specialWeekendDates)
@@ -180,8 +220,10 @@ export default function PurchaseModal() {
   const mainTicketSlot = useMemo(() => {
     if (!isTicket) return null;
     const pricing = useWeekendPricingForMainTicket ? weekendPricing : weekdayPricing;
-    return pricing.find((slot) => slot.name === tariffNameMap[mainTicketTariff]) ?? null;
-  }, [isTicket, mainTicketTariff, useWeekendPricingForMainTicket, weekendPricing, weekdayPricing]);
+    return findPricingSlot(pricing, mainTicketTariff, tariffOptions);
+  }, [isTicket, mainTicketTariff, useWeekendPricingForMainTicket, weekendPricing, weekdayPricing, tariffOptions]);
+  const isGroupPromoTicket = isTicket && isGroupPromoTariffId(tariffOptions, mainTicketTariff);
+  const ticketGuestCount = adults + children;
   const fallbackAdultPrice = useMemo(() => {
     const priceStr = purchaseItem?.price ?? '0';
     const num = parseInt(priceStr.replace(/\D/g, ''), 10);
@@ -196,19 +238,19 @@ export default function PurchaseModal() {
       || isWeekend(ticketDate)
       || (isFriday(ticketDate) && fridayTime === 'after18');
     const pricing = useWeekendPricing ? weekendPricing : weekdayPricing;
-    const slot = pricing.find((s) => s.name === tariffNameMap[ticketTariff]);
+    const slot = findPricingSlot(pricing, ticketTariff, tariffOptions);
     return slot?.adultPrice ?? 0;
-  }, [addTicket, ticketDate, ticketTariff, fridayTime, specialWeekendDates, weekendPricing, weekdayPricing]);
+  }, [addTicket, ticketDate, ticketTariff, fridayTime, specialWeekendDates, weekendPricing, weekdayPricing, tariffOptions]);
 
   // Стоимость детского билета
   const childPrice = useMemo(() => {
     if (isTicket) {
-      return mainTicketSlot?.childPrice ?? 0;
+      return childUnder6Price > 0 ? childUnder6Price : (mainTicketSlot?.childPrice ?? 0);
     }
     const priceStr = purchaseItem?.childPrice ?? '0';
     const num = parseInt(priceStr.replace(/\D/g, ''), 10);
     return isNaN(num) ? 0 : num;
-  }, [purchaseItem, isTicket, mainTicketSlot]);
+  }, [purchaseItem, isTicket, mainTicketSlot, childUnder6Price]);
 
   // Общая стоимость услуги/билетов
   const servicePrice = useMemo(() => {
@@ -221,17 +263,64 @@ export default function PurchaseModal() {
 
   const totalPrice = servicePrice + ticketPrice;
   const isService = purchaseItem ? isServicePurchase(purchaseItem.name) : false;
+  const requiresVisitDate = !isCertificate && (isTicket || isService);
   const hasChildPrice = !!purchaseItem?.childPrice;
   const displayPrice = ticketType === 'child' && hasChildPrice ? purchaseItem!.childPrice! : purchaseItem?.price ?? '';
   const mainTicketPeriodLabel = useWeekendPricingForMainTicket ? 'Выходные / Праздники' : 'Будни';
   const effectivePurchaseName = isTicket && visitDate
-    ? `${mainTicketPeriodLabel} — ${tariffNameMap[mainTicketTariff]}`
+    ? `${mainTicketPeriodLabel} — ${getTariffLabel(tariffOptions, mainTicketTariff)}`
     : purchaseItem?.name ?? '';
+
+  const setGroupPromoGuests = (nextAdults: number) => {
+    const safeAdults = Math.min(3, Math.max(1, nextAdults));
+    setAdults(safeAdults);
+    setChildren(3 - safeAdults);
+  };
+
+  const decreaseTicketAdults = () => {
+    if (isGroupPromoTicket) {
+      setGroupPromoGuests(adults - 1);
+      return;
+    }
+    setAdults(Math.max(1, adults - 1));
+  };
+
+  const increaseTicketAdults = () => {
+    if (isGroupPromoTicket) {
+      setGroupPromoGuests(adults + 1);
+      return;
+    }
+    setAdults(adults + 1);
+  };
+
+  const decreaseTicketChildren = () => {
+    if (isGroupPromoTicket) {
+      setGroupPromoGuests(adults + 1);
+      return;
+    }
+    setChildren(Math.max(0, children - 1));
+  };
+
+  const increaseTicketChildren = () => {
+    if (isGroupPromoTicket) {
+      setGroupPromoGuests(adults - 1);
+      return;
+    }
+    setChildren(children + 1);
+  };
+
+  useEffect(() => {
+    if (!isGroupPromoTicket) return;
+    if (ticketGuestCount !== 3 || adults < 1) {
+      setAdults(3);
+      setChildren(0);
+    }
+  }, [isGroupPromoTicket, ticketGuestCount, adults]);
 
   // Get duration based on tariff
   const getDuration = () => {
     if (isTicket) {
-      const tariff = tariffOptions.find(t => t.id === ticketTariff);
+      const tariff = tariffOptions.find(t => t.id === mainTicketTariff);
       return tariff?.duration || 60;
     }
     return 60; // Default 60 min for services
@@ -240,12 +329,16 @@ export default function PurchaseModal() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setErrorTitle('Ошибка');
     setIsSubmitting(true);
 
     try {
       // Validate required fields
-      if (!visitDate && !purchaseItem?.certificate) {
+      if (requiresVisitDate && !visitDate) {
         throw new Error('Выберите дату посещения');
+      }
+      if (isGroupPromoTicket && (ticketGuestCount !== 3 || adults < 1)) {
+        throw new Error('Акционный тариф доступен ровно на 3 гостей, минимум один гость должен быть взрослым');
       }
       // Validate email
       if (email && !emailPattern.test(email)) {
@@ -270,10 +363,13 @@ export default function PurchaseModal() {
         body: JSON.stringify({
           name: effectivePurchaseName,
           amount: totalPrice,
-          quantity: 1,
+          quantity: isTicket ? ticketGuestCount : 1,
+          adults: isTicket ? adults : undefined,
+          children: isTicket ? children : undefined,
           email: email,
           phone: phone,
           customerName: name,
+          visitDate: requiresVisitDate ? visitDate : undefined,
           returnUrl: `${window.location.origin}/account?payment=success`,
           ...(purchaseItem!.certificate && {
             cert_design: purchaseItem!.certificate.design,
@@ -292,6 +388,9 @@ export default function PurchaseModal() {
       const order = await response.json();
 
       if (!response.ok) {
+        if (order.code === 'transaction_limit_reached') {
+          setErrorTitle('Покупка временно недоступна');
+        }
         throw new Error(order.error || 'Ошибка при создании заказа');
       }
 
@@ -353,7 +452,7 @@ export default function PurchaseModal() {
       setTicketType('adult');
       setAddTicket(false);
       setTicketDate('');
-      setTicketTariff('unlimited');
+      setTicketTariff(defaultTariffId);
       setFridayTime('before18');
       setAdults(1);
       setChildren(0);
@@ -363,12 +462,13 @@ export default function PurchaseModal() {
       setRegisterError('');
       setCopied(false);
       setError('');
+      setErrorTitle('Ошибка');
       setBookingId(null);
       setIsSubmitting(false);
       setEmailTouched(false);
       setPhoneTouched(false);
     }, 300);
-  }, [closeModal]);
+  }, [closeModal, defaultTariffId]);
 
   // Pre-fill data for authenticated users
   useEffect(() => {
@@ -429,7 +529,7 @@ export default function PurchaseModal() {
       >
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-white px-6 py-4 rounded-t-2xl">
-          <h2 id="purchase-title" className="font-heading text-xl font-bold text-text-primary">Оформить заказ</h2>
+          <h2 id="purchase-title" className="font-heading text-xl font-bold text-text-primary">{modalText.title || 'Оформить заказ'}</h2>
           <button onClick={handleClose} className="rounded-lg p-1.5 hover:bg-surface-warm transition-colors" aria-label="Закрыть">
             <X className="h-5 w-5 text-text-secondary" />
           </button>
@@ -445,7 +545,7 @@ export default function PurchaseModal() {
               </p>
               {(purchaseItem.name.includes('Будни') || purchaseItem.name.includes('Выходные')) && (
                 <p className="mt-2 text-xs text-text-secondary/70">
-                  Пятница: до 18:00 — тариф будней, после 18:00 — тариф выходных
+                  {pricingContent.fridayNote || 'Пятница: до 18:00 — тариф будней, после 18:00 — тариф выходных'}
                 </p>
               )}
               {isTicket && visitDate && (
@@ -453,22 +553,27 @@ export default function PurchaseModal() {
                   Тариф по выбранной дате: {useWeekendPricingForMainTicket ? 'выходной / праздничный' : 'будний'}
                 </p>
               )}
+              {isGroupPromoTicket && (
+                <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                  Акционный тариф продается ровно на 3 гостей. Минимум один гость должен быть взрослым.
+                </p>
+              )}
             </div>
 
             {/* Дата и время посещения */}
-            {!isCertificate && (
+            {requiresVisitDate && (
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-text-secondary">
                   <Calendar className="w-4 h-4" />
-                  Дата посещения
+                  {modalText.dateLabel || 'Дата посещения'}
                 </label>
                 <input
                   type="date"
                   required
                   value={visitDate}
                   onChange={(e) => setVisitDate(e.target.value)}
-                  min={getTomorrow()}
+                  min={getToday()}
                   max={getMaxDate()}
                   className="w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-text-primary focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-colors"
                 />
@@ -476,7 +581,7 @@ export default function PurchaseModal() {
               <div>
                 <label className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-text-secondary">
                   <Clock className="w-4 h-4" />
-                  Время
+                  {modalText.timeLabel || 'Время'}
                 </label>
                 <input
                   type="time"
@@ -497,7 +602,7 @@ export default function PurchaseModal() {
                   <div className="flex items-center gap-2">
                     <Users className="w-4 h-4 text-primary" />
                     <div>
-                      <p className="text-sm font-medium text-text-primary">Взрослые</p>
+                      <p className="text-sm font-medium text-text-primary">{modalText.adultsLabel || 'Взрослые'}</p>
                       <p className="text-xs text-text-secondary">
                         {mainTicketAdultPrice.toLocaleString('ru-RU')} ₽ / чел.
                       </p>
@@ -506,7 +611,7 @@ export default function PurchaseModal() {
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
-                      onClick={() => setAdults(Math.max(1, adults - 1))}
+                      onClick={decreaseTicketAdults}
                       disabled={adults <= 1}
                       className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-surface-warm disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                     >
@@ -515,7 +620,8 @@ export default function PurchaseModal() {
                     <span className="w-8 text-center font-bold text-text-primary">{adults}</span>
                     <button
                       type="button"
-                      onClick={() => setAdults(adults + 1)}
+                      onClick={increaseTicketAdults}
+                      disabled={isGroupPromoTicket && adults >= 3}
                       className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-surface-warm transition-colors"
                     >
                       <Plus className="w-4 h-4" />
@@ -529,14 +635,14 @@ export default function PurchaseModal() {
                     <div className="flex items-center gap-2">
                       <Baby className="w-4 h-4 text-accent" />
                       <div>
-                        <p className="text-sm font-medium text-text-primary">Дети 6–12 лет</p>
+                        <p className="text-sm font-medium text-text-primary">{modalText.childrenLabel || 'Дети до 6 лет'}</p>
                         <p className="text-xs text-text-secondary">{childPrice.toLocaleString('ru-RU')} ₽ / чел.</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
                       <button
                         type="button"
-                        onClick={() => setChildren(Math.max(0, children - 1))}
+                        onClick={decreaseTicketChildren}
                         disabled={children <= 0}
                         className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-surface-warm disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                       >
@@ -545,7 +651,8 @@ export default function PurchaseModal() {
                       <span className="w-8 text-center font-bold text-text-primary">{children}</span>
                       <button
                         type="button"
-                        onClick={() => setChildren(children + 1)}
+                        onClick={increaseTicketChildren}
+                        disabled={isGroupPromoTicket && children >= 2}
                         className="w-8 h-8 rounded-lg border border-border flex items-center justify-center hover:bg-surface-warm transition-colors"
                       >
                         <Plus className="w-4 h-4" />
@@ -555,13 +662,13 @@ export default function PurchaseModal() {
                 )}
 
                 <p className="text-xs text-text-secondary/70">
-                  Дети до 6 лет включительно — 470 ₽ безлимит
+                  {childNoteText}
                 </p>
               </div>
             )}
 
             {/* Добавить входной билет */}
-            {isService && (
+            {isService && hasVisitTariffs && (
               <div className="rounded-xl bg-amber-50 border border-amber-200/60 overflow-hidden">
                 <label className="flex items-center gap-3 px-5 py-4 cursor-pointer transition-colors hover:bg-amber-100/50">
                   <input
@@ -585,13 +692,13 @@ export default function PurchaseModal() {
                     <div>
                       <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-amber-800">
                         <Calendar className="w-3.5 h-3.5" />
-                        Дата посещения
+                        {modalText.dateLabel || 'Дата посещения'}
                       </label>
                       <input
                         type="date"
                         value={ticketDate}
                         onChange={(e) => setTicketDate(e.target.value)}
-                        min={getTomorrow()}
+                        min={getToday()}
                         className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm text-text-primary focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none"
                       />
                     </div>
@@ -644,7 +751,7 @@ export default function PurchaseModal() {
                             key={opt.id}
                             type="button"
                             onClick={() => setTicketTariff(opt.id)}
-                            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all border ${
+                            className={`rounded-lg px-3 py-1.5 text-xs font-medium break-words transition-all border ${
                               ticketTariff === opt.id
                                 ? 'bg-primary text-white border-primary'
                                 : 'bg-white border-amber-200 text-amber-800 hover:border-primary/30'
@@ -697,7 +804,7 @@ export default function PurchaseModal() {
                   </button>
                 </div>
                 <p className="mt-1.5 text-xs text-text-secondary/70">
-                  Дети до 6 лет включительно — 470 ₽ безлимит
+                  {childNoteText}
                 </p>
               </div>
             )}
@@ -742,25 +849,25 @@ export default function PurchaseModal() {
             {/* Контактные данные */}
             <div className="space-y-3">
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-text-secondary">Ваше имя</label>
+                <label className="mb-1.5 block text-sm font-medium text-text-secondary">{modalText.nameLabel || 'Ваше имя'}</label>
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Ваше имя"
+                  placeholder={modalText.namePlaceholder || 'Ваше имя'}
                   className="w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-text-primary placeholder:text-text-secondary/50 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-colors"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-text-secondary">Телефон</label>
+                <label className="mb-1.5 block text-sm font-medium text-text-secondary">{modalText.phoneLabel || 'Телефон'}</label>
                 <input
                   type="tel"
                   required
                   value={phone}
                   onChange={(e) => handlePhoneChange(e.target.value)}
                   onBlur={() => setPhoneTouched(true)}
-                  placeholder="+7 (___) ___-__-__"
+                  placeholder={modalText.phonePlaceholder || '+7 (___) ___-__-__'}
                   className={`w-full rounded-xl border bg-surface px-4 py-2.5 text-text-primary placeholder:text-text-secondary/50 focus:ring-2 outline-none transition-colors ${
                     phoneError ? 'border-red-400 focus:border-red-400 focus:ring-red-200' : 'border-border focus:border-primary focus:ring-primary/20'
                   }`}
@@ -770,14 +877,14 @@ export default function PurchaseModal() {
                 )}
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-text-secondary">Email</label>
+                <label className="mb-1.5 block text-sm font-medium text-text-secondary">{modalText.emailLabel || 'Email'}</label>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   onBlur={() => setEmailTouched(true)}
-                  placeholder="your@email.com"
+                  placeholder={modalText.emailPlaceholder || 'your@email.com'}
                   className={`w-full rounded-xl border bg-surface px-4 py-2.5 text-text-primary placeholder:text-text-secondary/50 focus:ring-2 outline-none transition-colors ${
                     emailError ? 'border-red-400 focus:border-red-400 focus:ring-red-200' : 'border-border focus:border-primary focus:ring-primary/20'
                   }`}
@@ -810,7 +917,7 @@ export default function PurchaseModal() {
             {!isAuthenticated && (
               <div className="rounded-xl bg-blue-50 border border-blue-200/60 px-4 py-3">
                 <p className="text-sm text-blue-800">
-                  После оплаты вы сможете создать личный кабинет для отслеживания заказов.
+                  {modalText.authNotice || 'После оплаты вы сможете создать личный кабинет для отслеживания заказов.'}
                 </p>
               </div>
             )}
@@ -824,12 +931,12 @@ export default function PurchaseModal() {
               {isSubmitting ? (
                 <>
                   <Loader2 className="h-5 w-5 animate-spin" />
-                  Оформляем...
+                  {modalText.processingLabel || 'Оформляем...'}
                 </>
               ) : (
                 <>
                   <CreditCard className="h-5 w-5" />
-                  Оплатить — {(isTicket ? servicePrice : (addTicket && ticketPrice > 0 ? totalPrice : servicePrice)).toLocaleString('ru-RU')} ₽
+                  {modalText.submitPrefix || 'Оплатить —'} {(isTicket ? servicePrice : (addTicket && ticketPrice > 0 ? totalPrice : servicePrice)).toLocaleString('ru-RU')} ₽
                 </>
               )}
             </button>
@@ -839,7 +946,7 @@ export default function PurchaseModal() {
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-100">
               <AlertCircle className="h-8 w-8 text-red-500" />
             </div>
-            <h3 className="mb-2 font-heading text-xl font-bold text-text-primary">Ошибка</h3>
+            <h3 className="mb-2 font-heading text-xl font-bold text-text-primary">{errorTitle}</h3>
             <p className="mb-6 text-text-secondary">{error}</p>
             <div className="space-y-3">
               <button

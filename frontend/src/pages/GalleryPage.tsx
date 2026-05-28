@@ -1,12 +1,12 @@
 import { useState, useMemo } from 'react';
-import { Filter } from 'lucide-react';
+import { Filter, PlayCircle } from 'lucide-react';
 import PageLayout from '@/components/layout/PageLayout';
 import PageHero from '@/components/shared/PageHero';
 import Section from '@/components/ui/Section';
 import ImageLightbox from '@/components/shared/ImageLightbox';
 import { useGallery, usePageContent } from '@/hooks/useWordPressData';
 import WPContentBlocks from '@/components/shared/WPContentBlocks'; /* WP_PAGE_CONTENT_HOOK */
-import { mapGalleryData, type GalleryDisplayItem } from '@/utils/galleryData';
+import { mapGalleryData } from '@/utils/galleryData';
 
 const categories = [
   { id: 'all', name: 'Все' },
@@ -15,46 +15,6 @@ const categories = [
   { id: 'interior', name: 'Интерьер' },
   { id: 'spa', name: 'SPA' },
   { id: 'events', name: 'Мероприятия' },
-];
-
-const galleryItems: GalleryDisplayItem[] = [
-  // Бассейн
-  { id: 1, src: '/images/complex/pool.webp', alt: 'Термальный бассейн', category: 'pool' },
-  { id: 2, src: '/images/complex/gallery1.webp', alt: 'Бассейн с подсветкой', category: 'pool' },
-  { id: 3, src: '/images/complex/gallery7.webp', alt: 'Зона у бассейна', category: 'pool' },
-  { id: 4, src: '/images/complex/barrels.webp', alt: 'Купели-бочки', category: 'pool' },
-
-  // Парные
-  { id: 5, src: '/images/complex/sauna.webp', alt: 'Сауна', category: 'sauna' },
-  { id: 6, src: '/images/complex/herbal.webp', alt: 'Травяная парная', category: 'sauna' },
-  { id: 7, src: '/images/complex/gallery4.webp', alt: 'Русская парная', category: 'sauna' },
-  { id: 8, src: '/images/complex/gallery10.webp', alt: 'Хаммам', category: 'sauna' },
-  { id: 9, src: '/images/complex/gallery11.webp', alt: 'Соляная комната', category: 'sauna' },
-
-  // Интерьер
-  { id: 10, src: '/images/complex/gallery2.webp', alt: 'Зона отдыха', category: 'interior' },
-  { id: 11, src: '/images/complex/gallery3.webp', alt: 'Лаунж', category: 'interior' },
-  { id: 12, src: '/images/complex/gallery5.webp', alt: 'Ресепшен', category: 'interior' },
-  { id: 13, src: '/images/complex/gallery6.webp', alt: 'Освещение', category: 'interior' },
-  { id: 14, src: '/images/complex/gallery8.webp', alt: 'Декор', category: 'interior' },
-  { id: 15, src: '/images/complex/gallery9.webp', alt: 'Атмосфера', category: 'interior' },
-
-  // SPA
-  { id: 16, src: '/images/services/spa-classic.webp', alt: 'Классический массаж', category: 'spa' },
-  { id: 17, src: '/images/services/spa-relax.webp', alt: 'Релакс-программа', category: 'spa' },
-  { id: 18, src: '/images/services/spa-peeling.webp', alt: 'Пилинг', category: 'spa' },
-  { id: 19, src: '/images/services/spa-detox.webp', alt: 'Детокс-программа', category: 'spa' },
-  { id: 20, src: '/images/services/spa-stone.webp', alt: 'Стоун-терапия', category: 'spa' },
-  { id: 21, src: '/images/services/spa-thai.webp', alt: 'Тайский массаж', category: 'spa' },
-
-  // Мероприятия
-  { id: 22, src: '/images/services/steam-author.webp', alt: 'Авторское парение', category: 'events' },
-  { id: 23, src: '/images/services/steam-corporate.webp', alt: 'Корпоративные парения', category: 'events' },
-  { id: 24, src: '/images/services/steam-couple.webp', alt: 'Парение для пар', category: 'events' },
-  { id: 25, src: '/images/services/steam-kids.webp', alt: 'Детские программы', category: 'events' },
-  { id: 26, src: '/images/complex/gallery12.webp', alt: 'Мастер-класс', category: 'events' },
-  { id: 27, src: '/images/complex/gallery13.webp', alt: 'Праздник', category: 'events' },
-  { id: 28, src: '/images/complex/gallery14.webp', alt: 'Банный фестиваль', category: 'events' },
 ];
 
 export default function GalleryPage() {
@@ -67,7 +27,7 @@ export default function GalleryPage() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const { data: wpGallery } = useGallery();
 
-  const actualGallery = useMemo(() => mapGalleryData(wpGallery, galleryItems), [wpGallery]);
+  const actualGallery = useMemo(() => mapGalleryData(wpGallery), [wpGallery]);
 
   const filteredItems = useMemo(() => {
     if (activeCategory === 'all') return actualGallery;
@@ -86,6 +46,8 @@ export default function GalleryPage() {
   const lightboxImages = filteredItems.map((item) => ({
     src: item.src,
     alt: item.alt,
+    mediaType: item.mediaType,
+    poster: item.poster,
   }));
 
   return (
@@ -121,6 +83,7 @@ export default function GalleryPage() {
         </div>
 
         {/* Gallery Grid */}
+        {filteredItems.length > 0 ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4">
           {filteredItems.map((item, index) => (
             <button
@@ -129,12 +92,25 @@ export default function GalleryPage() {
               onClick={() => openLightbox(index)}
               className="group relative overflow-hidden rounded-xl aspect-square cursor-pointer"
             >
-              <img
-                src={item.src}
-                alt={item.alt}
-                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                loading="lazy"
-              />
+              {item.poster || item.mediaType === 'image' ? (
+                <img
+                  src={item.poster || item.src}
+                  alt={item.alt}
+                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                  loading="lazy"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center bg-surface-warm text-primary">
+                  <PlayCircle className="h-10 w-10" />
+                </div>
+              )}
+              {item.mediaType === 'video' && (
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <span className="rounded-full bg-black/55 p-3 text-white backdrop-blur-sm transition-transform duration-300 group-hover:scale-110">
+                    <PlayCircle className="h-7 w-7" />
+                  </span>
+                </div>
+              )}
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/0 to-black/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
 
               <div className="absolute bottom-0 left-0 right-0 p-3 translate-y-full group-hover:translate-y-0 transition-transform duration-300">
@@ -143,6 +119,11 @@ export default function GalleryPage() {
             </button>
           ))}
         </div>
+        ) : (
+          <div className="rounded-2xl border border-border/50 bg-surface p-8 text-center text-text-secondary">
+            Фотографии появятся позже.
+          </div>
+        )}
 
         {/* Counter */}
         <div className="mt-8 text-center text-text-secondary text-sm">

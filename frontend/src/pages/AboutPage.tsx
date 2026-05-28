@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck, ListChecks, X, AlertTriangle, Heart, Droplets, Flame, Baby, Ban, Phone, Camera, ScrollText, Star, Loader2, Sparkles, Thermometer, Crown, Leaf } from 'lucide-react';
+import { ShieldCheck, ListChecks, X, AlertTriangle, Heart, Droplets, Flame, Baby, Ban, Phone, Camera, ScrollText, Star, Loader2, Sparkles, Thermometer, Crown, Leaf, PlayCircle } from 'lucide-react';
 import PageLayout from '@/components/layout/PageLayout';
 import PageHero from '@/components/shared/PageHero';
 import ImageLightbox from '@/components/shared/ImageLightbox';
@@ -9,9 +9,9 @@ import Card from '@/components/ui/Card';
 import Badge from '@/components/ui/Badge';
 import WPImage from '@/components/ui/WPImage';
 import type { ZoneCategory, ZoneItem } from '@/data/zoneCategories';
-import { useTeamWithFallback } from '@/hooks/useDataWithFallback';
-import { useAboutContent, usePageContent, useZonesData } from '@/hooks/useWordPressData';
+import { useAboutContent, useGallery, usePageContent, useTeam, useZonesData } from '@/hooks/useWordPressData';
 import WPContentBlocks from '@/components/shared/WPContentBlocks'; /* WP_PAGE_CONTENT_HOOK */
+import { mapGalleryData } from '@/utils/galleryData';
 import { mapZonesDataToCategories } from '@/utils/zonesData';
 
 // Парсит строки вида "до 80°C · влажн. 70%" или "10–12°C" в две части
@@ -258,7 +258,7 @@ const fullRulesData = {
       '19. Вход прекращается за 1 час до закрытия',
       '20. Ведётся видеонаблюдение в допустимых для этого местах',
       '21. Информация размещена на информационном стенде «Уголок потребителя»',
-      '22. Стоимость указана на кассах и сайте (termburg.ru)',
+      '22. Стоимость указана на кассах и сайте (termburg45.ru)',
       '23. При льготном тарифе нужно предъявить оригиналы документов',
       '24. При покупке билета предъявить документ, удостоверяющий личность и возраст',
       '25. К дополнительным услугам относятся: питание, массаж, спа, веники и прочее',
@@ -453,7 +453,7 @@ const fullRulesData = {
     items: [
       '135. Порядок действий: не паниковать, выполнять команды персонала, эвакуация детей взрослыми, использовать аварийные выходы, места сбора за пределами территории',
       '136. На входе информация об условных обозначениях',
-      '137. Правила размещены на информационном стенде и сайте termburg.ru',
+      '137. Правила размещены на информационном стенде и сайте termburg45.ru',
     ],
   },
 };
@@ -545,27 +545,13 @@ function FullRulesModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-const galleryPhotos = [
-  { src: '/images/complex/pool.webp', alt: 'Бассейн' },
-  { src: '/images/complex/gallery9.webp', alt: 'Зона отдыха' },
-  { src: '/images/complex/herbal.webp', alt: 'Травяная парная' },
-  { src: '/images/complex/gallery10.webp', alt: 'Термальная зона' },
-  { src: '/images/complex/barrels.webp', alt: 'Бани-бочки' },
-  { src: '/images/complex/gallery11.webp', alt: 'Парная с камнями' },
-  { src: '/images/complex/gallery5.webp', alt: 'Интерьер' },
-  { src: '/images/complex/gallery12.webp', alt: 'Парная' },
-  { src: '/images/complex/gallery6.webp', alt: 'Каменка' },
-  { src: '/images/complex/gallery13.webp', alt: 'Зона релаксации' },
-  { src: '/images/complex/gallery4.webp', alt: 'Отдых' },
-  { src: '/images/complex/gallery14.webp', alt: 'Термальный комплекс' },
-];
-
 export default function AboutPage() {
   // WP-редактируемый контент из ACF (см. WP-админ → Контент страниц).
   // Если в админке для slug «about» добавлены блоки — они показываются после PageHero.
   const { data: pageContent } = usePageContent('about');
   const { data: aboutContent } = useAboutContent();
   const { data: zonesData } = useZonesData();
+  const { data: wpGallery } = useGallery();
   const zoneCategories = useMemo(() => mapZonesDataToCategories(zonesData.zones), [zonesData.zones]);
   const displayVisitRules = useMemo(() => {
     const rules = aboutContent.visitRules
@@ -580,22 +566,19 @@ export default function AboutPage() {
     return rules?.length ? rules : visitRules;
   }, [aboutContent.visitRules]);
   const displayGalleryPhotos = useMemo(() => {
-    const photos = aboutContent.galleryPhotos
-      ?.filter((photo) => photo.image)
-      .map((photo) => ({
-        src: photo.image,
-        alt: photo.alt || photo.caption || 'Термбург',
-      }));
-
-    return photos?.length ? photos : galleryPhotos;
-  }, [aboutContent.galleryPhotos]);
+    const aboutGallery = mapGalleryData(aboutContent.galleryPhotos);
+    const fallbackGallery = mapGalleryData(wpGallery);
+    return (aboutGallery.length ? aboutGallery : fallbackGallery).slice(0, 12);
+  }, [aboutContent.galleryPhotos, wpGallery]);
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [selectedZone, setSelectedZone] = useState<ZoneCategory | null>(null);
   const [showFullRules, setShowFullRules] = useState(false);
 
-  // Fetch team from WordPress API with fallback
-  const { data: teamMembers, loading: teamLoading } = useTeamWithFallback();
+  // Fetch team from WordPress API only; an empty array hides the section.
+  const { data: teamMembers, loading: teamLoading } = useTeam();
+  const visibleTeamMembers = teamMembers || [];
+  const hasTeamMembers = visibleTeamMembers.length > 0;
 
   return (
     <PageLayout>
@@ -678,53 +661,76 @@ export default function AboutPage() {
       <Section title="Наше пространство" warm>
         {/* Zones */}
         <div className="mb-10">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-4xl mx-auto">
-            {zoneCategories.map((zone) => (
-              <Card
-                key={zone.id}
-                className="p-0 overflow-hidden cursor-pointer hover:shadow-lg hover:-translate-y-1 transition-all duration-300"
-                onClick={() => setSelectedZone(zone)}
-              >
-                <div className="relative h-48 overflow-hidden">
-                  <WPImage
-                    src={zone.image}
-                    alt={zone.name}
-                    className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
-                    loading="lazy"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent" />
-                  <div className="absolute bottom-0 left-0 right-0 p-4">
-                    <h3 className="font-heading text-xl font-bold text-white">{zone.name}</h3>
-                    <p className="text-sm text-white/80">{zone.subtitle}</p>
+          {zoneCategories.length ? (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-4xl mx-auto">
+              {zoneCategories.map((zone) => (
+                <Card
+                  key={zone.id}
+                  className="p-0 overflow-hidden cursor-pointer hover:shadow-lg hover:-translate-y-1 transition-all duration-300"
+                  onClick={() => setSelectedZone(zone)}
+                >
+                  <div className="relative h-48 overflow-hidden">
+                    <WPImage
+                      src={zone.image}
+                      alt={zone.name}
+                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
+                      loading="lazy"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent" />
+                    <div className="absolute bottom-0 left-0 right-0 p-4">
+                      <h3 className="font-heading text-xl font-bold text-white">{zone.name}</h3>
+                      <p className="text-sm text-white/80">{zone.subtitle}</p>
+                    </div>
                   </div>
-                </div>
-              </Card>
-            ))}
-          </div>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <div className="mx-auto max-w-4xl rounded-2xl border border-border/50 bg-surface p-6 text-center text-text-secondary">
+              Информация о пространстве скоро появится.
+            </div>
+          )}
         </div>
 
         <div className="grid lg:grid-cols-2 gap-8 lg:gap-12">
           {/* LEFT — Фотогалерея */}
           <div>
             <h3 className="text-xl font-bold text-text-primary mb-4">Фотогалерея</h3>
+            {displayGalleryPhotos.length > 0 ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {displayGalleryPhotos.map((photo, index) => (
                 <button
                   key={index}
                   type="button"
-                  className="aspect-[4/3] overflow-hidden rounded-xl cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="relative aspect-[4/3] overflow-hidden rounded-xl cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   onClick={() => setLightboxIndex(index)}
                   aria-label={`Открыть фото: ${photo.alt}`}
                 >
-                  <img
-                    src={photo.src}
-                    alt={photo.alt}
-                    className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
-                    loading="lazy"
-                  />
+                  {photo.poster || photo.mediaType === 'image' ? (
+                    <img
+                      src={photo.poster || photo.src}
+                      alt={photo.alt}
+                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-surface-warm text-primary">
+                      <PlayCircle className="h-9 w-9" />
+                    </div>
+                  )}
+                  {photo.mediaType === 'video' && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/15">
+                      <PlayCircle className="h-10 w-10 text-white drop-shadow-lg" />
+                    </div>
+                  )}
                 </button>
               ))}
             </div>
+            ) : (
+              <div className="rounded-2xl border border-border/50 bg-surface p-6 text-center text-text-secondary">
+                Фотографии появятся позже.
+              </div>
+            )}
           </div>
 
           {/* RIGHT — Правила посещения */}
@@ -760,21 +766,22 @@ export default function AboutPage() {
       </Section>
 
       {/* Team / Employees */}
+      {(teamLoading || hasTeamMembers) && (
       <Section title="Наша команда" subtitle="Профессионалы своего дела">
         {teamLoading ? (
           <div className="flex justify-center py-12">
             <Loader2 className="w-8 h-8 animate-spin text-primary" />
           </div>
-        ) : !teamMembers || teamMembers.length === 0 ? (
+        ) : false ? (
           <div className="text-center text-muted py-12">
             <p>Информация о команде загружается...</p>
           </div>
         ) : (
-          <div className={`grid gap-6 max-w-4xl mx-auto ${teamMembers.length === 1 ? 'max-w-md' : teamMembers.length === 2 ? 'md:grid-cols-2 max-w-2xl' : 'md:grid-cols-3 lg:grid-cols-4'}`}>
-            {teamMembers.map((member, idx) => (
+          <div className={`grid gap-6 max-w-4xl mx-auto ${visibleTeamMembers.length === 1 ? 'max-w-md' : visibleTeamMembers.length === 2 ? 'md:grid-cols-2 max-w-2xl' : 'md:grid-cols-3 lg:grid-cols-4'}`}>
+            {visibleTeamMembers.map((member, idx) => (
               <div
                 key={member.id}
-                className={`relative flex flex-col items-center text-center rounded-2xl bg-gradient-to-b from-primary/5 to-surface p-6 border border-primary/20 ${idx === 0 && teamMembers.length > 1 ? 'md:-mt-4 md:scale-105 ring-2 ring-primary/30' : ''}`}
+                className={`relative flex flex-col items-center text-center rounded-2xl bg-gradient-to-b from-primary/5 to-surface p-6 border border-primary/20 ${idx === 0 && visibleTeamMembers.length > 1 ? 'md:-mt-4 md:scale-105 ring-2 ring-primary/30' : ''}`}
               >
                 {idx === 0 && (
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-primary text-dark-surface text-xs font-bold px-4 py-1 rounded-full">
@@ -806,6 +813,8 @@ export default function AboutPage() {
           </div>
         )}
       </Section>
+
+      )}
 
       {/* Lightbox */}
       {lightboxIndex !== null && (

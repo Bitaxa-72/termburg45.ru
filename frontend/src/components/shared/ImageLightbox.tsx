@@ -4,6 +4,8 @@ import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 interface LightboxImage {
   src: string;
   alt: string;
+  mediaType?: 'image' | 'video';
+  poster?: string;
 }
 
 interface ImageLightboxProps {
@@ -75,16 +77,27 @@ export default function ImageLightbox({ images, currentIndex, onClose, onNavigat
         <ChevronRight className="h-6 w-6" />
       </button>
 
-      {/* Image */}
+      {/* Media */}
       <div
         className="relative z-[1] flex max-h-[85vh] max-w-[90vw] flex-col items-center"
         onClick={(e) => e.stopPropagation()}
       >
-        <img
-          src={current.src}
-          alt={current.alt}
-          className="max-h-[78vh] max-w-full rounded-lg object-contain"
-        />
+        {current.mediaType === 'video' ? (
+          <video
+            src={current.src}
+            poster={current.poster || undefined}
+            className="max-h-[78vh] max-w-full rounded-lg object-contain"
+            controls
+            autoPlay
+            playsInline
+          />
+        ) : (
+          <img
+            src={current.src}
+            alt={current.alt}
+            className="max-h-[78vh] max-w-full rounded-lg object-contain"
+          />
+        )}
         <div className="mt-3 text-center">
           <p className="text-sm text-white/80">{current.alt}</p>
           <p className="text-xs text-white/50 mt-1">

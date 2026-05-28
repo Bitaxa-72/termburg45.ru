@@ -1,11 +1,11 @@
 # Termburg — структура сайта
 
-Полная карта сайта termburg.ru: маршруты, страницы, секции, источники данных,
+Полная карта сайта termburg45.ru: маршруты, страницы, секции, источники данных,
 SEO-метаданные, иерархия навигации.
 
 **Версия:** 2026-04-08
 **Стек:** React 19 + Vite 5 + TypeScript + Tailwind 3 + WordPress headless (REST API + ACF)
-**Production:** https://termburg.ru
+**Production:** https://termburg45.ru
 **Staging:** https://termburg.ceosivaev.ru
 
 ## Содержание
@@ -108,7 +108,7 @@ SEO-метаданные, иерархия навигации.
 
 ### `/` — HomePage
 **Файл:** `src/pages/HomePage.tsx`
-**SEO:** Главная — `Термбург | термальный комплекс | Термы Москва`
+**SEO:** Главная — `Термбург | термальный комплекс | Термы Зеленогорск`
 **Секции (по порядку):**
 - HeroSection (видео-фон, главный CTA, h1)
 - InfoTicker (бегущая строка с акциями)
@@ -259,7 +259,7 @@ SEO-метаданные, иерархия навигации.
 
 ### `/careers` — CareersPage
 **Файл:** `src/pages/CareersPage.tsx`
-**SEO:** `Вакансии в Термбурге — работа в Москве`
+**SEO:** `Вакансии в Термбурге — работа в Зеленогорске`
 **Источник:** WP CPT `vacancy`
 
 ### `/offer` — OfferPage
@@ -413,7 +413,7 @@ SEO-метаданные, иерархия навигации.
 
 ### API клиент
 - `src/api/wordpress.ts` — клиент WP REST с типами
-- `BASE_URL = import.meta.env.VITE_API_URL || 'https://termburg.ru/wp-json/termburg/v1'`
+- `BASE_URL = import.meta.env.VITE_API_URL || 'https://termburg45.ru/wp-json/termburg/v1'`
 
 ---
 
@@ -466,7 +466,7 @@ RewriteRule ^(.+?)/?$ /$1/index.html [L]
 ### Хостинг
 - **Beget**, аккаунт `<beget-user>` (логин в пароль-менеджере команды)
 - SSH: `ssh -i ~/.ssh/beget_termburg <beget-user>@<beget-user>.beget.tech`
-- Корень сайта: `/home/v/<beget-user>/termburg.ru/public_html/`
+- Корень сайта: `/home/v/<beget-user>/termburg45.ru/public_html/`
 - WP установлен в корне (не в подкаталоге)
 
 ### Структура папок на сервере
@@ -515,7 +515,7 @@ scp -i ~/.ssh/beget_termburg /tmp/termburg-deploy.tar.gz \
 
 # Распаковать с очисткой старых assets
 ssh -i ~/.ssh/beget_termburg <beget-user>@<beget-user>.beget.tech "
-  cd ~/termburg.ru/public_html
+  cd ~/termburg45.ru/public_html
   rm -f assets/*.js assets/*.css
   tar -xzf ~/termburg-deploy.tar.gz
 "
@@ -566,10 +566,10 @@ ssh -i ~/.ssh/beget_termburg <beget-user>@<beget-user>.beget.tech "
 
 ## Контакты разработчиков и ключевые ссылки
 
-- **Production:** https://termburg.ru
+- **Production:** https://termburg45.ru
 - **Staging:** https://termburg.ceosivaev.ru
 - **Старый сайт:** https://old.termburg.ru
-- **WP-админка:** https://termburg.ru/wp-login.php
+- **WP-админка:** https://termburg45.ru/wp-login.php
 - **Beget панель:** https://cp.beget.com
 - **Repository:** `wiki/projects/termburg/`
 

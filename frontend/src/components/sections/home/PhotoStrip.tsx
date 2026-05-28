@@ -1,22 +1,9 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, ZoomIn, Images } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ZoomIn, Images, PlayCircle } from 'lucide-react';
 import ImageLightbox from '@/components/shared/ImageLightbox';
-
-const photos = [
-  { src: '/images/complex/gallery5.webp', alt: 'Травяная парная с тёплым освещением' },
-  { src: '/images/complex/gallery9.webp', alt: 'Зона отдыха комплекса' },
-  { src: '/images/complex/herbal.webp', alt: 'Травяная парная' },
-  { src: '/images/complex/gallery14.webp', alt: 'Термальный комплекс' },
-  { src: '/images/complex/gallery4.webp', alt: 'Парная с каменкой и травами' },
-  { src: '/images/complex/gallery10.webp', alt: 'Термальная зона' },
-  { src: '/images/complex/barrels.webp', alt: 'Бани-бочки на террасе' },
-  { src: '/images/complex/gallery12.webp', alt: 'Парная' },
-  { src: '/images/complex/gallery8.webp', alt: 'Парная с вениками' },
-  { src: '/images/complex/gallery11.webp', alt: 'Парная с камнями' },
-  { src: '/images/complex/gallery6.webp', alt: 'Каменка в парной' },
-  { src: '/images/complex/gallery13.webp', alt: 'Зона релаксации' },
-];
+import { useGallery } from '@/hooks/useWordPressData';
+import { mapGalleryData } from '@/utils/galleryData';
 
 export default function PhotoStrip() {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -24,11 +11,22 @@ export default function PhotoStrip() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const animationRef = useRef<number | null>(null);
   const scrollPositionRef = useRef(0);
+  const { data: wpGallery, loading } = useGallery();
+
+  const photos = useMemo(
+    () => mapGalleryData(wpGallery).slice(0, 12).map((item) => ({
+      src: item.src,
+      poster: item.poster,
+      alt: item.alt,
+      mediaType: item.mediaType,
+    })),
+    [wpGallery],
+  );
 
   // Smooth auto-scroll animation
   useEffect(() => {
     const container = scrollRef.current;
-    if (!container) return;
+    if (!container || photos.length === 0) return;
 
     const speed = 0.5; // pixels per frame
     const maxScroll = container.scrollWidth / 2;
@@ -54,7 +52,7 @@ export default function PhotoStrip() {
         cancelAnimationFrame(animationRef.current);
       }
     };
-  }, [isPaused]);
+  }, [isPaused, photos.length]);
 
   const scroll = (direction: 'left' | 'right') => {
     if (!scrollRef.current) return;
@@ -101,37 +99,69 @@ export default function PhotoStrip() {
         <ChevronRight className="h-5 w-5 md:h-6 md:w-6" />
       </button>
 
-      <div
-        ref={scrollRef}
-        className="flex gap-4 overflow-x-auto scrollbar-hide px-4"
-        style={{ scrollBehavior: 'auto' }}
-        onMouseEnter={() => setIsPaused(true)}
-        onMouseLeave={() => setIsPaused(false)}
-        onTouchStart={() => setIsPaused(true)}
-        onTouchEnd={() => setIsPaused(false)}
-      >
-        {[...photos, ...photos].map((photo, i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={() => openLightbox(i)}
-            className="flex-shrink-0 w-72 h-44 md:w-80 md:h-52 rounded-2xl overflow-hidden relative group/item cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 shadow-md hover:shadow-xl transition-shadow duration-300"
-          >
-            <img
-              src={photo.src}
-              alt={photo.alt}
-              className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/item:scale-110"
-              loading="lazy"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover/item:opacity-100 transition-opacity duration-300 flex items-end justify-center pb-4">
-              <span className="flex items-center gap-2 text-white text-sm font-medium">
-                <ZoomIn className="h-4 w-4" />
-                Увеличить
-              </span>
-            </div>
-          </button>
-        ))}
-      </div>
+      {loading ? (
+        <div className="mx-4 rounded-2xl border border-border bg-surface px-6 py-10 text-center text-text-secondary">
+          Загружаем фотогалерею...
+        </div>
+      ) : photos.length > 0 ? (
+        <div
+          ref={scrollRef}
+          className="flex gap-4 overflow-x-auto scrollbar-hide px-4"
+          style={{ scrollBehavior: 'auto' }}
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+          onTouchStart={() => setIsPaused(true)}
+          onTouchEnd={() => setIsPaused(false)}
+        >
+          {[...photos, ...photos].map((photo, i) => (
+            <button
+              key={`${photo.src}-${i}`}
+              type="button"
+              onClick={() => openLightbox(i)}
+              className="flex-shrink-0 w-72 h-44 md:w-80 md:h-52 rounded-2xl overflow-hidden relative group/item cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 shadow-md hover:shadow-xl transition-shadow duration-300"
+            >
+              {photo.mediaType === 'video' && photo.poster ? (
+                <img
+                  src={photo.poster}
+                  alt={photo.alt}
+                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/item:scale-110"
+                  loading="lazy"
+                />
+              ) : photo.mediaType === 'video' ? (
+                <video
+                  src={photo.src}
+                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/item:scale-110"
+                  muted
+                  playsInline
+                  preload="metadata"
+                />
+              ) : (
+                <img
+                  src={photo.src}
+                  alt={photo.alt}
+                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/item:scale-110"
+                  loading="lazy"
+                />
+              )}
+              {photo.mediaType === 'video' && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/15">
+                  <PlayCircle className="h-11 w-11 text-white drop-shadow-lg" />
+                </div>
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover/item:opacity-100 transition-opacity duration-300 flex items-end justify-center pb-4">
+                <span className="flex items-center gap-2 text-white text-sm font-medium">
+                  {photo.mediaType === 'video' ? <PlayCircle className="h-4 w-4" /> : <ZoomIn className="h-4 w-4" />}
+                  Увеличить
+                </span>
+              </div>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="mx-4 rounded-2xl border border-border bg-surface px-6 py-10 text-center text-text-secondary">
+          Фотографии появятся позже.
+        </div>
+      )}
 
       {/* Lightbox */}
       {lightboxIndex !== null && (

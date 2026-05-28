@@ -1,8 +1,8 @@
 # Termburg
 
-Сайт **termburg.ru** — продакшн-репозиторий для команды поддержки.
+Сайт **termburg45.ru** — продакшн-репозиторий для команды поддержки.
 
-**Production:** https://termburg.ru
+**Production:** https://termburg45.ru
 **Staging:** https://termburg.ceosivaev.ru
 **Старый сайт:** https://old.termburg.ru (закрыт от индексации)
 

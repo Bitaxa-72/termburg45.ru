@@ -139,6 +139,7 @@ const familyServices: FamilyService[] = [
     badge: 'Бесплатно',
   },
 ];
+const hiddenPageLinks = new Set(['/services', '/swimming-school', '/steam-school', '/cafe']);
 
 const safetyRules = [
   'Дети до 14 лет — только в сопровождении взрослых',
@@ -254,7 +255,7 @@ export default function FamilyPage() {
         subtitle="Всё, что нужно для идеального семейного дня"
       >
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {familyServices.map((service) => (
+          {familyServices.filter((service) => !service.link || !hiddenPageLinks.has(service.link)).map((service) => (
             <ServiceCard key={service.id} service={service} />
           ))}
         </div>

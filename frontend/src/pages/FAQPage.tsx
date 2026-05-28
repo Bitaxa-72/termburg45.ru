@@ -10,7 +10,7 @@ import { useFAQ, useSettings } from '@/hooks/useWordPressData';
 import { usePageContent } from '@/hooks/useWordPressData';
 import WPContentBlocks from '@/components/shared/WPContentBlocks'; /* WP_PAGE_CONTENT_HOOK */
 
-const SITE_URL = 'https://termburg.ceosivaev.ru';
+const SITE_URL = import.meta.env.VITE_SITE_URL || 'https://termburg45.ru';
 
 interface FAQItem {
   question: string;
@@ -33,7 +33,7 @@ const fallbackFaqData: FAQItem[] = [
   },
   {
     question: 'Есть ли возрастные ограничения?',
-    answer: 'Дети до 6 лет включительно — 470 ₽ безлимит. Детям до 14 лет вход только в сопровождении взрослых. В жаркие парные (выше 70°C) детям до 7 лет вход не рекомендуется.',
+    answer: 'Дети до 6 лет включительно — 270 ₽ безлимит. Детям до 14 лет вход только в сопровождении взрослых. В жаркие парные (выше 70°C) детям до 7 лет вход не рекомендуется.',
     category: 'Первое посещение',
   },
   // Время и билеты
@@ -87,12 +87,12 @@ const fallbackFaqData: FAQItem[] = [
   // Как добраться
   {
     question: 'Где вы находитесь?',
-    answer: 'Мы находимся по адресу: Москва, ул. Гурьянова, д. 30, 2 этаж. Это рядом с метро «Печатники» (10 минут пешком) и «Кожуховская» (15 минут).',
+    answer: 'Мы находимся по адресу: Красноярский край, г. Зеленогорск, ул. Парковая, 23.',
     category: 'Как добраться',
   },
   {
     question: 'Есть ли парковка?',
-    answer: 'Да, у нас есть бесплатная парковка для гостей. Въезд со стороны ул. Гурьянова.',
+    answer: 'Информация о парковке появится вместе с точной схемой проезда перед открытием комплекса.',
     category: 'Как добраться',
   },
 ];
@@ -117,7 +117,7 @@ const fallbackQuickCards = [
   { icon: 'clock', title: 'Время работы', text: 'Ежедневно 9:00 — 23:00' },
   { icon: 'ticket', title: 'Билеты', text: 'от 540 ₽ / 1 час' },
   { icon: 'users', title: 'Дети', text: 'до 1 года бесплатно' },
-  { icon: 'map', title: 'Адрес', text: 'м. Печатники, 10 мин' },
+  { icon: 'map', title: 'Адрес', text: 'ул. Парковая, 23' },
 ];
 
 interface AccordionItemProps {

@@ -6,7 +6,18 @@
  * - Overrides career-apply email to send to both addresses
  */
 
-define("TERMBURG_LEAD_EMAILS", array("info@termburg.ru", "vahrushev_ilya@mail.ru"));
+function termburg_lead_emails() {
+    $emails = array("vahrushev_ilya@mail.ru");
+    $site_email = function_exists('termburg_theme_option') ? termburg_theme_option('tb_email', 'info@termburg45.ru') : 'info@termburg45.ru';
+    if ($site_email) {
+        array_unshift($emails, $site_email);
+    }
+    return array_values(array_unique(array_filter($emails)));
+}
+
+function termburg_lead_site_domain() {
+    return function_exists('termburg_theme_option') ? termburg_theme_option('tb_site_domain', 'https://termburg45.ru') : 'https://termburg45.ru';
+}
 
 // Partner inquiry endpoint
 add_action("rest_api_init", function() {
@@ -34,14 +45,14 @@ function termburg_partner_inquiry($request) {
     $body .= "Имя: {$name}\n";
     $body .= "Email: {$email}\n";
     $body .= "\nСообщение:\n{$message}\n";
-    $body .= "\n---\nОтправлено с сайта termburg.ru";
+    $body .= "\n---\nОтправлено с сайта " . termburg_lead_site_domain();
 
     $headers = array(
         "Content-Type: text/plain; charset=UTF-8",
         "Reply-To: {$name} <{$email}>",
     );
 
-    wp_mail(TERMBURG_LEAD_EMAILS, $subject, $body, $headers);
+    wp_mail(termburg_lead_emails(), $subject, $body, $headers);
 
     return new WP_REST_Response(array("success" => true, "message" => "Запрос отправлен"), 200);
 }
@@ -70,8 +81,8 @@ add_action("woocommerce_new_order", function($order_id) {
     $body .= "Email: {$email}\n";
     $body .= "Телефон: {$phone}\n";
     $body .= "\nТовары:\n" . implode("\n", $items) . "\n";
-    $body .= "\n---\nОтправлено с сайта termburg.ru";
+    $body .= "\n---\nОтправлено с сайта " . termburg_lead_site_domain();
 
     $headers = array("Content-Type: text/plain; charset=UTF-8");
-    wp_mail(TERMBURG_LEAD_EMAILS, $subject, $body, $headers);
+    wp_mail(termburg_lead_emails(), $subject, $body, $headers);
 });

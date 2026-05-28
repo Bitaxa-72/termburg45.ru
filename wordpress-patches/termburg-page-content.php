@@ -17,7 +17,7 @@
  *   Каждый блок: тип (text/heading/image/list/note) + поля
  *
  * REST endpoint:
- *   GET https://termburg.ru/wp-json/termburg/v1/page-content/{slug}
+ *   GET https://termburg45.ru/wp-json/termburg/v1/page-content/{slug}
  *   Возвращает: { slug, title, metaDescription, blocks: [...] }
  *
  * Фронт уже подключён:

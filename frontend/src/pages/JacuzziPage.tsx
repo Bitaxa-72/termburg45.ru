@@ -142,7 +142,13 @@ export default function JacuzziPage() {
         title="Наши купели и джакузи"
         subtitle="Выберите подходящий формат — расслабление, контраст или и то, и другое"
       >
-        <ZoneItemsGrid items={jacuzziZoneItems} columns={2} />
+        {jacuzziZoneItems.length ? (
+          <ZoneItemsGrid items={jacuzziZoneItems} columns={2} />
+        ) : (
+          <div className="rounded-2xl border border-border/50 bg-surface p-6 text-center text-text-secondary">
+            Информация о купелях и джакузи скоро появится.
+          </div>
+        )}
       </Section>
 
       {/* Features */}

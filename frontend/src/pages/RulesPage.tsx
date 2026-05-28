@@ -188,8 +188,8 @@ export default function RulesPage() {
           <div className="mt-8 p-6 rounded-2xl bg-surface-warm border border-border/50 text-center">
             <p className="text-sm text-text-secondary">
               Правила размещены на информационном стенде и на сайте{' '}
-              <a href="https://termburg.ru" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                termburg.ru
+              <a href="https://termburg45.ru" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                termburg45.ru
               </a>
             </p>
             <p className="text-xs text-text-secondary/70 mt-2">

@@ -4,31 +4,20 @@ import { ArrowRight } from 'lucide-react';
 import Section from '@/components/ui/Section';
 import Card from '@/components/ui/Card';
 import Badge from '@/components/ui/Badge';
-import { promotions as localPromotions } from '@/data/promotions';
 
 export default function PromotionsCarousel() {
-  const [wpPromotions, setWpPromotions] = useState<any[] | null>(null);
+  const [promotions, setPromotions] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
   useEffect(() => {
     let cancelled = false;
     fetch('/wp-json/termburg/v1/promotions-data')
       .then(r => r.ok ? r.json() : null)
-      .then(data => { if (!cancelled && Array.isArray(data) && data.length > 0) setWpPromotions(data); })
-      .catch(() => {});
+      .then(data => { if (!cancelled) setPromotions(Array.isArray(data) ? data : []); })
+      .catch(() => { if (!cancelled) setPromotions([]); })
+      .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, []);
-  const promotions = wpPromotions
-    ? wpPromotions.map((promo, index) => {
-        const fallback = localPromotions[index % localPromotions.length];
-
-        return {
-          ...promo,
-          discount: promo.discount ?? undefined,
-          validUntil: promo.validUntil ?? undefined,
-          badge: promo.badge || fallback.badge,
-          banner: promo.banner || fallback.banner,
-        };
-      })
-    : localPromotions;
 
   return (
     <Section
@@ -38,6 +27,14 @@ export default function PromotionsCarousel() {
       title="Акции и скидки"
       subtitle="Выгодные предложения для наших гостей"
     >
+      {loading ? (
+        <div className="py-8 text-center text-white/60">Загружаем акции...</div>
+      ) : promotions.length === 0 ? (
+        <div className="mx-auto max-w-xl rounded-2xl border border-white/10 bg-white/5 p-6 text-center">
+          <h3 className="mb-2 font-heading text-xl font-semibold text-white">Акций пока нет</h3>
+          <p className="text-sm text-white/60">Скоро здесь появятся новые специальные предложения.</p>
+        </div>
+      ) : (
       <div className="flex gap-5 overflow-x-auto snap-x snap-mandatory pb-4 -mx-4 px-4 scrollbar-hide">
         {promotions.map((promo) => (
           <Card
@@ -72,7 +69,9 @@ export default function PromotionsCarousel() {
           </Card>
         ))}
       </div>
+      )}
 
+      {promotions.length > 0 && (
       <div className="mt-8 text-center">
         <Link
           to="/promotions"
@@ -82,6 +81,7 @@ export default function PromotionsCarousel() {
           <ArrowRight className="w-4 h-4" />
         </Link>
       </div>
+      )}
     </Section>
   );
 }

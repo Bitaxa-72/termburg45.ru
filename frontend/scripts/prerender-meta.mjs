@@ -7,7 +7,7 @@ const rootDir = path.resolve(__dirname, '..');
 const buildDir = path.join(rootDir, 'build');
 const indexPath = path.join(buildDir, 'index.html');
 const seoConfigPath = path.join(rootDir, 'src', 'seo', 'seoConfig.ts');
-const siteUrl = 'https://termburg.ru';
+const siteUrl = process.env.VITE_SITE_URL || 'https://termburg45.ru';
 
 function stripComments(source) {
   return source

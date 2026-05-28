@@ -2,14 +2,14 @@
 /**
  * Fill ALL hardcoded data into WordPress ACF Options.
  * Run: php /path/to/wp-load.php && php fill-all-data.php
- * Or:  cd ~/termburg.ru/public_html && php -f /tmp/fill-all-data.php
+ * Or:  cd ~/termburg45.ru/public_html && php -f /tmp/fill-all-data.php
  */
 
 // Load WordPress
 $wp_load = dirname(__FILE__) . '/wp-load.php';
 if (!file_exists($wp_load)) {
     // Try from server path
-    $wp_load = $_SERVER['HOME'] . '/termburg.ru/public_html/wp-load.php';
+    $wp_load = $_SERVER['HOME'] . '/termburg45.ru/public_html/wp-load.php';
 }
 require_once($wp_load);
 

@@ -1,20 +1,19 @@
 #!/bin/bash
 # ============================================================================
-# Termburg — Production Deploy на Beget (termburg.ru)
+# Termburg — Production Deploy на Beget (termburg45.ru)
 # ============================================================================
 #
 # Что делает:
 # 1. Собирает фронтенд (vite build + prerender статических HTML по маршрутам)
 # 2. Создаёт snapshot текущей версии на сервере (на случай отката)
-# 3. Загружает новый build/ через rsync с --delete (полная синхронизация)
+# 3. Загружает новый build/: HTML/прочее синхронизирует с --delete, assets/ догружает без удаления старых хэшей
 # 4. НЕ трогает: wp-admin/, wp-content/, wp-includes/, wp-config.php, wp-index.php
 # 5. После заливки — sanity-check: curl главной + одной prerender'енной страницы
 #
-# Зачем --delete:
-# Без него на сервере накапливаются старые JS-чанки (AboutPage-AAA.js,
-# AboutPage-BBB.js, AboutPage-CCC.js — каждая сборка добавляет новый файл
-# с новым hash в имени). Клиент видит 11+ версий одного и того же файла.
-# rsync --delete синхронизирует папку assets/ полностью.
+# Почему assets/ без --delete:
+# Открытая вкладка может держать старый app/chunk и запросить lazy chunk уже после деплоя.
+# Если удалить старый assets/PricingPage-*.js сразу, Apache отдаст SPA index.html как text/html,
+# а браузер сломает dynamic import по MIME. Хэшированные assets безопасно держать рядом с новой сборкой.
 #
 # Использование:
 #   bash deploy-production.sh                    # обычный деплой
@@ -36,6 +35,7 @@ SSH_USER="${SSH_USER:?SSH_USER not set — заполните deploy.env}"
 SSH_HOST="${SSH_HOST:?SSH_HOST not set — заполните deploy.env}"
 REMOTE_DIR="${REMOTE_DIR:?REMOTE_DIR not set — заполните deploy.env}"
 LOCAL_BUILD="${LOCAL_BUILD:-frontend/build}"
+HIDDEN_LOGIN_SLUG="${HIDDEN_LOGIN_SLUG:-}"
 
 # Защищённые от удаления пути на сервере (WordPress)
 PROTECTED=(
@@ -118,6 +118,12 @@ if [ "$SKIP_BUILD" = false ]; then
     echo "    Не критично, но после деплоя проверь что на сервере не больше."
   fi
 
+  FIXED_APP_COUNT=$(find "$LOCAL_BUILD/assets" \( -name "app-v2.js" -o -name "app-v2.css" \) 2>/dev/null | wc -l)
+  if [ "$FIXED_APP_COUNT" -gt 0 ]; then
+    echo "❌ В сборке остались фиксированные app-v2.js/app-v2.css. Ожидались хэшированные app-[hash].js/css."
+    exit 1
+  fi
+
   # Sanity-check: prerender создал /about/index.html и т.д.
   if [ ! -f "$LOCAL_BUILD/about/index.html" ]; then
     echo "❌ Prerender не сработал — нет $LOCAL_BUILD/about/index.html"
@@ -125,6 +131,17 @@ if [ "$SKIP_BUILD" = false ]; then
     exit 1
   fi
   echo "✅ Сборка готова, prerender создал статические HTML"
+fi
+
+if [ -f "$LOCAL_BUILD/.htaccess" ] && grep -q 'HIDDEN_LOGIN_SLUG' "$LOCAL_BUILD/.htaccess"; then
+  if [ -z "$HIDDEN_LOGIN_SLUG" ]; then
+    echo "❌ HIDDEN_LOGIN_SLUG not set — укажите реальный slug WPS Hide Login в deploy.env"
+    exit 1
+  fi
+  ESCAPED_HIDDEN_LOGIN_SLUG=$(printf '%s' "$HIDDEN_LOGIN_SLUG" | sed 's/[\/&]/\\&/g')
+  sed -i.bak "s/HIDDEN_LOGIN_SLUG/$ESCAPED_HIDDEN_LOGIN_SLUG/g" "$LOCAL_BUILD/.htaccess"
+  rm -f "$LOCAL_BUILD/.htaccess.bak"
+  echo "✅ .htaccess подготовлен: скрытый login slug подставлен из deploy.env"
 fi
 
 # ----------------------------------------------------------------------------
@@ -147,11 +164,19 @@ echo "✅ Snapshot создан"
 # Загрузка новой версии
 # ----------------------------------------------------------------------------
 echo "📤 [3/5] Загрузка на сервер ($SSH_HOST)..."
+ssh -i "$SSH_KEY" "$SSH_USER@$SSH_HOST" "mkdir -p '$REMOTE_DIR/assets'"
+
 rsync -avz --delete \
   "${EXCLUDES[@]}" \
+  --exclude=assets/ \
   -e "ssh -i $SSH_KEY" \
   "$LOCAL_BUILD/" \
   "$SSH_USER@$SSH_HOST:$REMOTE_DIR/"
+
+rsync -avz \
+  -e "ssh -i $SSH_KEY" \
+  "$LOCAL_BUILD/assets/" \
+  "$SSH_USER@$SSH_HOST:$REMOTE_DIR/assets/"
 
 echo "✅ Файлы загружены"
 
@@ -160,9 +185,10 @@ echo "✅ Файлы загружены"
 # ----------------------------------------------------------------------------
 echo "🔍 [4/5] Проверка на сервере..."
 REMOTE_ABOUT_COUNT=$(ssh -i "$SSH_KEY" "$SSH_USER@$SSH_HOST" "find '$REMOTE_DIR/assets' -name 'AboutPage-*.js' 2>/dev/null | wc -l")
-echo "    Файлов AboutPage-*.js на сервере: $REMOTE_ABOUT_COUNT"
-if [ "$REMOTE_ABOUT_COUNT" -gt 2 ]; then
-  echo "⚠️  Слишком много версий AboutPage — возможно --delete не сработал"
+echo "    Файлов AboutPage-*.js на сервере: $REMOTE_ABOUT_COUNT (старые хэшированные ассеты сохраняются для открытых вкладок)"
+if [ "$REMOTE_ABOUT_COUNT" -lt 1 ]; then
+  echo "❌ На сервере не найден AboutPage-*.js"
+  exit 1
 fi
 
 # Проверка что .htaccess загружен
@@ -177,8 +203,8 @@ echo "    /about/index.html: $ABOUT_HTML"
 # Smoke-test через curl
 # ----------------------------------------------------------------------------
 echo "🌐 [5/5] Smoke-test через curl..."
-HOME_TITLE=$(curl -s https://termburg.ru/ | grep -oP '(?<=<title>)[^<]+' | head -1)
-ABOUT_TITLE=$(curl -s https://termburg.ru/about | grep -oP '(?<=<title>)[^<]+' | head -1)
+HOME_TITLE=$(curl -s https://termburg45.ru/ | grep -oP '(?<=<title>)[^<]+' | head -1)
+ABOUT_TITLE=$(curl -s https://termburg45.ru/about | grep -oP '(?<=<title>)[^<]+' | head -1)
 echo "    Главная title: $HOME_TITLE"
 echo "    /about title:  $ABOUT_TITLE"
 
@@ -191,6 +217,6 @@ fi
 
 echo ""
 echo "🎉 Деплой завершён успешно!"
-echo "🌐 https://termburg.ru"
+echo "🌐 https://termburg45.ru"
 echo ""
 echo "Откат: bash deploy-production.sh --rollback"

@@ -47,6 +47,7 @@ const advantages = [
     to: '/family',
   },
 ];
+const hiddenPageLinks = new Set(['/services', '/swimming-school', '/steam-school', '/cafe']);
 
 function AdvantageCard({ item }: { item: typeof advantages[0] }) {
   return (
@@ -75,7 +76,7 @@ export default function AdvantagesSection() {
   const adminCards = new Map(
     advantagesData.cards.map((card) => [card.key, card])
   );
-  const renderedAdvantages = advantages.map((item) => {
+  const renderedAdvantages = advantages.filter((item) => !item.to || !hiddenPageLinks.has(item.to)).map((item) => {
     const adminCard = adminCards.get(item.key as typeof advantagesData.cards[number]['key']);
     return {
       ...item,

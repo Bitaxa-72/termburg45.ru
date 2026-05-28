@@ -1,7 +1,7 @@
 # Termburg — Handover
 
 **Дата актуализации:** 2026-04-08
-**Production:** https://termburg.ru
+**Production:** https://termburg45.ru
 **Staging:** https://termburg.ceosivaev.ru
 **Старый сайт:** https://old.termburg.ru
 
@@ -50,13 +50,13 @@
 | Secret Key | в `.env` (`YOOKASSA_SECRET_KEY`) / в настройках WP-плагина |
 | Настройки в WP | WP → WooCommerce → Настройки → Платежи → ЮKassa |
 | Плагин | `yookassa` (active, version 2.15.0) |
-| Webhook URL | `https://termburg.ru/?wc-api=yookassa` (в личном кабинете ЮKassa) |
+| Webhook URL | `https://termburg45.ru/?wc-api=yookassa` (в личном кабинете ЮKassa) |
 
 ### 1С Дельфин (интеграция)
 | Параметр | Значение |
 |---|---|
-| Endpoint данных | `GET https://termburg.ru/wp-json/api/v1/exchange/getdata` |
-| Endpoint статуса | `POST https://termburg.ru/wp-json/api/v1/exchange/setexported` |
+| Endpoint данных | `GET https://termburg45.ru/wp-json/api/v1/exchange/getdata` |
+| Endpoint статуса | `POST https://termburg45.ru/wp-json/api/v1/exchange/setexported` |
 | Auth | header `x-api-key` (значение в `wp-content/themes/termoistochnik/includes/api-ajax.php`) |
 | Модель | Pull (1С сама опрашивает WP) |
 
@@ -77,7 +77,7 @@
 └─────────────────────┬───────────────────────────────────┘
                       │
 ┌─────────────────────▼───────────────────────────────────┐
-│  Apache (Beget) — termburg.ru                           │
+│  Apache (Beget) — termburg45.ru                           │
 │  .htaccess: Force HTTPS, prerender priority,            │
 │  301-редиректы, защита /wp-login.php                    │
 └─────┬─────────────────────────┬─────────────────────────┘
@@ -248,7 +248,7 @@ scp -i ~/.ssh/beget_termburg /tmp/termburg-deploy.tar.gz \
 
 # 4. Extract on server (с очисткой старых JS-чанков)
 ssh -i ~/.ssh/beget_termburg <beget-user>@<beget-user>.beget.tech "
-  cd ~/termburg.ru/public_html
+  cd ~/termburg45.ru/public_html
   rm -f assets/*.js assets/*.css assets/*.js.map
   tar -xzf ~/termburg-deploy.tar.gz
 "
@@ -266,7 +266,7 @@ bash deploy.sh        # из корня wiki/projects/termburg/
 
 ## 🗂️ Сервер: структура папок
 
-### `~/termburg.ru/public_html/` (на Beget)
+### `~/termburg45.ru/public_html/` (на Beget)
 ```
 public_html/
 ├── .htaccess              SPA + prerender + 30+ редиректов + защита wp-login
@@ -373,7 +373,7 @@ public_html/
 ### Откат БД
 ```bash
 ssh -i ~/.ssh/beget_termburg <beget-user>@<beget-user>.beget.tech
-cd ~/termburg.ru/public_html
+cd ~/termburg45.ru/public_html
 wp db import ~/backups/wp-db-pre-update-YYYYMMDD-HHMM.sql
 ```
 
@@ -416,9 +416,9 @@ wp db import ~/backups/wp-db-pre-update-YYYYMMDD-HHMM.sql
 
 | Симптом | Где смотреть |
 |---|---|
-| 500 error на странице | `tail ~/termburg.ru/logs/error_log` (если есть) или WP debug.log |
+| 500 error на странице | `tail ~/termburg45.ru/logs/error_log` (если есть) или WP debug.log |
 | Все 25 страниц снова с одинаковыми meta | Проверь `.htaccess` — должно быть правило prerender priority. Запусти `node frontend/scripts/verify-seo.mjs` |
-| AboutPage снова в 11 копий | Кто-то задеплоил вручную через FTP. На сервере: `cd ~/termburg.ru/public_html && rm -f assets/AboutPage-*.js && tar -xzf ~/termburg-deploy.tar.gz` |
+| AboutPage снова в 11 копий | Кто-то задеплоил вручную через FTP. На сервере: `cd ~/termburg45.ru/public_html && rm -f assets/AboutPage-*.js && tar -xzf ~/termburg-deploy.tar.gz` |
 | /wp-login.php снова доступен | Проверь `<Files wp-login.php> Require all denied </Files>` в начале .htaccess |
 | Не пускает в админку | Используй **скрытый URL логина** (см. раздел «Доступы»), не /wp-login.php |
 | ЮКасса не принимает оплату | WP → WooCommerce → Статус → Логи → yookassa* |

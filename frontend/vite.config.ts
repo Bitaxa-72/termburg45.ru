@@ -4,6 +4,8 @@ import path from 'path';
 import fs from 'fs';
 import type { Plugin } from 'vite';
 
+const devProxyTarget = process.env.VITE_DEV_PROXY_TARGET || 'https://termburg45.ru';
+
 function imageFallbackPlugin(): Plugin {
   return {
     name: 'image-fallback-proxy',
@@ -49,10 +51,10 @@ export default defineConfig({
     cssCodeSplit: false,
     rollupOptions: {
       output: {
-        entryFileNames: 'assets/app-v2.js',
+        entryFileNames: 'assets/app-[hash].js',
         assetFileNames: (assetInfo) => {
           if (assetInfo.name?.endsWith('.css')) {
-            return 'assets/app-v2.css';
+            return 'assets/app-[hash][extname]';
           }
 
           return 'assets/[name]-[hash][extname]';
@@ -72,12 +74,12 @@ export default defineConfig({
     open: true,
     proxy: {
       '/wp-content': {
-        target: 'https://termburg.ru',
+        target: devProxyTarget,
         changeOrigin: true,
         secure: true,
       },
       '/wp-json': {
-        target: 'https://termburg.ru',
+        target: devProxyTarget,
         changeOrigin: true,
         secure: true,
       },

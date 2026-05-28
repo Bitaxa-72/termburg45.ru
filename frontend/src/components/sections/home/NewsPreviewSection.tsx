@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ExternalLink, BookOpen, Calendar } from 'lucide-react';
+import { ArrowRight, Calendar } from 'lucide-react';
 import Section from '@/components/ui/Section';
-import Badge from '@/components/ui/Badge';
 
 interface NewsItem {
   id: number | string;
@@ -11,21 +10,6 @@ interface NewsItem {
   date: string;
   image?: string;
   link?: string;
-}
-
-interface DzenArticle {
-  id: string;
-  title: string;
-  excerpt: string;
-  url: string;
-  image: string;
-  date: string;
-}
-
-interface NewsData {
-  news: NewsItem[];
-  dzenArticles: DzenArticle[];
-  dzenChannel: string;
 }
 
 const fallbackNews = [
@@ -63,8 +47,6 @@ function getTitle(text: string): string {
 
 export default function NewsPreviewSection() {
   const [news, setNews] = useState<{ id: number | string; title: string; date: string; image?: string }[]>(fallbackNews);
-  const [dzenPreview, setDzenPreview] = useState<DzenArticle[]>([]);
-  const [dzenChannel, setDzenChannel] = useState('https://dzen.ru/id/652f7beb5939720dfbfa6bc8');
 
   useEffect(() => {
     let cancelled = false;

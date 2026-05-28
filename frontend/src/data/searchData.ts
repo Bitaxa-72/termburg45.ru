@@ -5,7 +5,7 @@ export interface SearchItem {
   keywords: string[];
 }
 
-export const searchData: SearchItem[] = [
+const allSearchData: SearchItem[] = [
   // Main Pages
   {
     title: 'Главная',
@@ -174,3 +174,7 @@ export const searchData: SearchItem[] = [
     keywords: ['корпоратив', 'мероприятия', 'corporate', 'компания', 'тимбилдинг'],
   },
 ];
+
+const hiddenSearchUrls = new Set(['/services', '/swimming-school', '/steam-school', '/cafe']);
+
+export const searchData: SearchItem[] = allSearchData.filter((item) => !hiddenSearchUrls.has(item.url));

@@ -184,9 +184,9 @@ export default function PartnersPage() {
             Пишите или звоните — мы всегда открыты для диалога.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
-            <a href="mailto:info@termburg.ru" className="inline-flex items-center gap-2 text-primary hover:text-primary-light transition-colors">
+            <a href="mailto:info@termburg45.ru" className="inline-flex items-center gap-2 text-primary hover:text-primary-light transition-colors">
               <Mail className="w-5 h-5" />
-              info@termburg.ru
+              info@termburg45.ru
             </a>
             <a href="tel:+79091674746" className="inline-flex items-center gap-2 text-white/70 hover:text-white transition-colors">
               <Phone className="w-5 h-5" />

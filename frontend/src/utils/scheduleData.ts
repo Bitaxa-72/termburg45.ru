@@ -1,5 +1,5 @@
 import type { WPScheduleEvent } from '@/api/wordpress';
-import { scheduleEvents as fallbackEvents, type ScheduleEvent } from '@/data/schedule';
+import type { ScheduleEvent } from '@/data/schedule';
 
 function normalizeDays(value: unknown): string[] {
   if (Array.isArray(value)) {
@@ -47,9 +47,7 @@ export function mapWPScheduleEvent(event: WPScheduleEvent, index = 0): ScheduleE
 
 export function mapScheduleData(events?: WPScheduleEvent[] | null): ScheduleEvent[] {
   const wpEvents = Array.isArray(events) ? events : [];
-  const mapped = wpEvents
+  return wpEvents
     .map(mapWPScheduleEvent)
     .filter((event) => event.name && event.time && event.day.length > 0);
-
-  return mapped.length ? mapped : fallbackEvents;
 }

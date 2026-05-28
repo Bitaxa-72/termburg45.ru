@@ -64,8 +64,8 @@ export default function OfferPage() {
               <li className="text-text-secondary leading-relaxed">
                 <span className="text-text-primary font-medium">Оферта</span> — настоящий документ,
                 опубликованный на сайте{' '}
-                <a href="https://termburg.ru" className="text-primary hover:underline">
-                  termburg.ru
+                <a href="https://termburg45.ru" className="text-primary hover:underline">
+                  termburg45.ru
                 </a>.
               </li>
               <li className="text-text-secondary leading-relaxed">
@@ -97,15 +97,15 @@ export default function OfferPage() {
             </h3>
             <p className="text-text-secondary leading-relaxed mb-3">
               2.1. Исполнитель обязуется оказать Заказчику услуги термального комплекса «Термбург»,
-              расположенного по адресу: г. Москва, ул. Гурьянова, д. 30, 2 этаж, а Заказчик
+              расположенного по адресу: Красноярский край, г. Зеленогорск, ул. Парковая, 23, а Заказчик
               обязуется оплатить эти услуги в порядке и на условиях, предусмотренных настоящей
               Офертой.
             </p>
             <p className="text-text-secondary leading-relaxed mb-3">
               2.2. Перечень и характеристики оказываемых услуг определяются действующим
               прайс-листом Исполнителя, размещённым на сайте{' '}
-              <a href="https://termburg.ru" className="text-primary hover:underline">
-                termburg.ru
+              <a href="https://termburg45.ru" className="text-primary hover:underline">
+                termburg45.ru
               </a>{' '}
               и на рецепции термального комплекса.
             </p>
@@ -138,8 +138,8 @@ export default function OfferPage() {
             <p className="text-text-secondary leading-relaxed mb-3">
               3.1. Стоимость услуг определяется в соответствии с действующим прайс-листом
               Исполнителя, размещённым на сайте{' '}
-              <a href="https://termburg.ru" className="text-primary hover:underline">
-                termburg.ru
+              <a href="https://termburg45.ru" className="text-primary hover:underline">
+                termburg45.ru
               </a>{' '}
               и на рецепции термального комплекса. Цены указаны в российских рублях и включают
               НДС в случаях, предусмотренных действующим законодательством.
@@ -184,8 +184,8 @@ export default function OfferPage() {
             <p className="text-text-secondary leading-relaxed mb-3">
               4.1. Услуги оказываются в соответствии с режимом работы термального комплекса,
               установленным Исполнителем. Актуальный режим работы публикуется на сайте{' '}
-              <a href="https://termburg.ru" className="text-primary hover:underline">
-                termburg.ru
+              <a href="https://termburg45.ru" className="text-primary hover:underline">
+                termburg45.ru
               </a>{' '}
               и размещается на рецепции.
             </p>
@@ -365,8 +365,8 @@ export default function OfferPage() {
               7.2. В случае невозможности разрешения споров путём переговоров стороны применяют
               обязательный претензионный порядок. Претензия направляется в письменной форме по
               адресу Исполнителя или на электронную почту{' '}
-              <a href="mailto:info@termburg.ru" className="text-primary hover:underline">
-                info@termburg.ru
+              <a href="mailto:info@termburg45.ru" className="text-primary hover:underline">
+                info@termburg45.ru
               </a>
               . Срок рассмотрения претензии составляет 30 (тридцать) календарных дней с момента
               её получения.
@@ -428,7 +428,7 @@ export default function OfferPage() {
                 </div>
                 <div className="sm:col-span-2">
                   <span className="text-text-secondary text-sm">Юридический адрес</span>
-                  <p className="text-text-primary">г. Москва, ул. Гурьянова, д. 30, 2 этаж</p>
+                  <p className="text-text-primary">Красноярский край, г. Зеленогорск, ул. Парковая, 23</p>
                 </div>
                 <div>
                   <span className="text-text-secondary text-sm">Телефон</span>
@@ -445,10 +445,10 @@ export default function OfferPage() {
                   <span className="text-text-secondary text-sm">Электронная почта</span>
                   <p className="text-text-primary">
                     <a
-                      href="mailto:info@termburg.ru"
+                      href="mailto:info@termburg45.ru"
                       className="text-primary hover:underline"
                     >
-                      info@termburg.ru
+                      info@termburg45.ru
                     </a>
                   </p>
                 </div>
@@ -456,10 +456,10 @@ export default function OfferPage() {
                   <span className="text-text-secondary text-sm">Сайт</span>
                   <p className="text-text-primary">
                     <a
-                      href="https://termburg.ru"
+                      href="https://termburg45.ru"
                       className="text-primary hover:underline"
                     >
-                      termburg.ru
+                      termburg45.ru
                     </a>
                   </p>
                 </div>

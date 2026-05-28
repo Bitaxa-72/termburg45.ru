@@ -4,6 +4,88 @@
  * Groups: Console | Content | Termburg (ACF) | Shop
  */
 
+if (!defined("TERMBURG_SCHEDULE_MANAGER_ROLE")) {
+    define("TERMBURG_SCHEDULE_MANAGER_ROLE", "termburg_schedule_manager");
+}
+
+if (!defined("TERMBURG_SCHEDULE_MANAGER_CAP")) {
+    define("TERMBURG_SCHEDULE_MANAGER_CAP", "termburg_manage_schedule");
+}
+
+function termburg_is_schedule_manager_only() {
+    $user = wp_get_current_user();
+    if (!$user || empty($user->ID)) {
+        return false;
+    }
+
+    $has_schedule_role = in_array(TERMBURG_SCHEDULE_MANAGER_ROLE, (array) $user->roles, true);
+    $has_schedule_cap = user_can($user, TERMBURG_SCHEDULE_MANAGER_CAP);
+
+    return ($has_schedule_role || $has_schedule_cap) && !user_can($user, "manage_options");
+}
+
+function termburg_schedule_admin_url() {
+    return admin_url("admin.php?page=termburg-schedule");
+}
+
+add_action("init", function() {
+    add_role(TERMBURG_SCHEDULE_MANAGER_ROLE, "Редактор расписания", array(
+        "read" => true,
+        "edit_posts" => true,
+        TERMBURG_SCHEDULE_MANAGER_CAP => true,
+    ));
+
+    $role = get_role(TERMBURG_SCHEDULE_MANAGER_ROLE);
+    if ($role) {
+        $role->add_cap("read");
+        $role->add_cap("edit_posts");
+        $role->add_cap(TERMBURG_SCHEDULE_MANAGER_CAP);
+    }
+
+    $admin = get_role("administrator");
+    if ($admin) {
+        $admin->add_cap(TERMBURG_SCHEDULE_MANAGER_CAP);
+    }
+});
+
+add_filter("login_redirect", function($redirect_to, $requested_redirect_to, $user) {
+    if ($user instanceof WP_User && user_can($user, TERMBURG_SCHEDULE_MANAGER_CAP) && !user_can($user, "manage_options")) {
+        return termburg_schedule_admin_url();
+    }
+
+    return $redirect_to;
+}, 10, 3);
+
+add_action("admin_init", function() {
+    if (!termburg_is_schedule_manager_only()) {
+        return;
+    }
+
+    if (defined("DOING_AJAX") && DOING_AJAX) {
+        return;
+    }
+
+    global $pagenow;
+
+    $is_schedule_page = $pagenow === "admin.php"
+        && isset($_GET["page"])
+        && sanitize_key(wp_unslash($_GET["page"])) === "termburg-schedule";
+
+    if (!$is_schedule_page) {
+        wp_safe_redirect(termburg_schedule_admin_url());
+        exit;
+    }
+}, 1);
+
+add_action("admin_page_access_denied", function() {
+    if (!termburg_is_schedule_manager_only()) {
+        return;
+    }
+
+    wp_safe_redirect(termburg_schedule_admin_url());
+    exit;
+}, 1);
+
 // Hide ALL unused post types from admin sidebar
 add_action("init", function() {
     $hide = array(
@@ -77,12 +159,6 @@ add_action("admin_menu", function() {
     // Google Site Kit
     remove_menu_page("googlesitekit-dashboard");
 
-    // WP Telegram
-    remove_menu_page("wptelegram");
-
-    // WP Mail SMTP
-    remove_menu_page("wp-mail-smtp");
-    remove_menu_page("wp-mail-smtp-lite");
 
     // Amelia
     remove_menu_page("wpamelia");
@@ -101,11 +177,6 @@ add_action("admin_menu", function() {
     remove_menu_page("yandex-metrika");
     remove_menu_page("wp-yandex-metrika");
 
-    // Hide WooCommerce sub-menus we don't need
-    remove_submenu_page("woocommerce", "wc-reports");
-    remove_submenu_page("woocommerce", "wc-addons");
-    remove_submenu_page("woocommerce", "wc-admin");
-
     // ═══════════════════════════════════════════
     // ADD separators between groups
     // ═══════════════════════════════════════════
@@ -114,6 +185,27 @@ add_action("admin_menu", function() {
     $menu[49] = array('', 'read', 'separator-shop',     '', 'wp-menu-separator');
 
 }, 999);
+
+add_action("admin_menu", function() {
+    if (!termburg_is_schedule_manager_only()) {
+        return;
+    }
+
+    global $menu, $submenu;
+
+    $submenu = array();
+    $menu = array(
+        2 => array(
+            "Расписание",
+            TERMBURG_SCHEDULE_MANAGER_CAP,
+            "admin.php?page=termburg-schedule",
+            "",
+            "menu-top menu-icon-calendar",
+            "menu-termburg-schedule",
+            "dashicons-calendar-alt",
+        ),
+    );
+}, 10000);
 
 // ── Custom menu order ──
 add_filter("custom_menu_order", "__return_true");
@@ -194,6 +286,17 @@ add_action("wp_before_admin_bar_render", function() {
     $wp_admin_bar->remove_menu("wp-logo");
 }, 999);
 
+add_action("wp_before_admin_bar_render", function() {
+    if (!termburg_is_schedule_manager_only()) {
+        return;
+    }
+
+    global $wp_admin_bar;
+    foreach (array("wp-logo", "site-name", "comments", "new-content", "customize", "updates", "search") as $node_id) {
+        $wp_admin_bar->remove_menu($node_id);
+    }
+}, 1000);
+
 // Custom admin footer
 add_filter("admin_footer_text", function() {
     return "Термбург — управление сайтом";
@@ -257,7 +360,9 @@ add_action("wp_dashboard_setup", function() {
         echo '<li><a href="edit.php?post_type=product">Товары</a></li>';
         echo '</ul>';
 
-        echo '<p style="margin-top:15px;color:#666;">Сайт: <a href="https://termburg.ru" target="_blank">termburg.ru</a></p>';
+        $tb_admin_site_url = function_exists('termburg_theme_option') ? termburg_theme_option('tb_site_domain', home_url('/')) : home_url('/');
+        $tb_admin_site_label = function_exists('termburg_theme_option') ? termburg_theme_option('tb_site_label', parse_url($tb_admin_site_url, PHP_URL_HOST)) : parse_url($tb_admin_site_url, PHP_URL_HOST);
+        echo '<p style="margin-top:15px;color:#666;">Сайт: <a href="' . esc_url($tb_admin_site_url) . '" target="_blank">' . esc_html($tb_admin_site_label ?: $tb_admin_site_url) . '</a></p>';
         echo '</div>';
     });
 });

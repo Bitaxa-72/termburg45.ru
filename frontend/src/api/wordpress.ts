@@ -3,7 +3,11 @@
  * Fetches data from WordPress REST API
  */
 
-const API_BASE = import.meta.env.VITE_API_URL || 'https://termburg.ru/wp-json/termburg/v1';
+const API_BASE = import.meta.env.VITE_API_URL || '/wp-json/termburg/v1';
+
+export function getApiUrl(endpoint: string): string {
+  return `${API_BASE}${endpoint}`;
+}
 
 // Types matching WordPress API responses
 export interface WPPricingItem {
@@ -31,6 +35,48 @@ export interface WPSpecialWeekendDate {
   label: string;
 }
 
+export interface WPBookingModalContent {
+  title?: string;
+  typeLabel?: string;
+  visitLabel?: string;
+  steamingLabel?: string;
+  massageLabel?: string;
+  spaLabel?: string;
+  certificateLabel?: string;
+  subscriptionLabel?: string;
+  dateLabel?: string;
+  tariffLabel?: string;
+  guestsLabel?: string;
+  adultsLabel?: string;
+  childrenLabel?: string;
+  nameLabel?: string;
+  namePlaceholder?: string;
+  phoneLabel?: string;
+  phonePlaceholder?: string;
+  emailLabel?: string;
+  emailPlaceholder?: string;
+  submitLabel?: string;
+  whatToBringLabel?: string;
+}
+
+export interface WPPurchaseModalContent {
+  title?: string;
+  dateLabel?: string;
+  timeLabel?: string;
+  adultsLabel?: string;
+  childrenLabel?: string;
+  childNote?: string;
+  nameLabel?: string;
+  namePlaceholder?: string;
+  phoneLabel?: string;
+  phonePlaceholder?: string;
+  emailLabel?: string;
+  emailPlaceholder?: string;
+  authNotice?: string;
+  submitPrefix?: string;
+  processingLabel?: string;
+}
+
 export interface WPPricingContent {
   sectionTitle?: string;
   sectionSubtitle?: string;
@@ -53,6 +99,8 @@ export interface WPPricingContent {
   giftBoxesSubtitle?: string;
   merchTitle?: string;
   merchSubtitle?: string;
+  bookingModal?: WPBookingModalContent;
+  purchaseModal?: WPPurchaseModalContent;
 }
 
 export interface WPGiftBoxItem {
@@ -91,6 +139,35 @@ export interface WPPricingResponse {
   pricingContent?: WPPricingContent;
   giftBoxes?: WPGiftBox[];
   merchItems?: WPMerchItem[];
+}
+
+const LEGACY_STATIC_SUBSCRIPTION_IDS = new Set([
+  'sub-main-1',
+  'sub-day-1',
+  'sub-parent-1',
+  'sub-family-1',
+  'sub-trio-1',
+]);
+
+const LEGACY_STATIC_GIFT_BOX_IDS = new Set([
+  'box-relax',
+  'box-premium',
+]);
+
+const LEGACY_STATIC_MERCH_IDS = new Set([
+  'merch-robe',
+  'merch-towel',
+  'merch-slippers',
+  'merch-cap',
+]);
+
+export function sanitizePricingResponse(data: WPPricingResponse): WPPricingResponse {
+  return {
+    ...data,
+    subscriptions: (data.subscriptions || []).filter((item) => !LEGACY_STATIC_SUBSCRIPTION_IDS.has(String(item.id))),
+    giftBoxes: (data.giftBoxes || []).filter((item) => !LEGACY_STATIC_GIFT_BOX_IDS.has(String(item.id))),
+    merchItems: (data.merchItems || []).filter((item) => !LEGACY_STATIC_MERCH_IDS.has(String(item.id))),
+  };
 }
 
 export interface WPTeamMember {
@@ -150,11 +227,27 @@ export interface WPSettings {
   workingHours: string;
   socialLinks: {
     vk: string;
-    telegram: string;
+    max?: string;
     instagram: string;
     youtube: string;
     whatsapp?: string;
   };
+  seo?: {
+    domain?: string;
+    title?: string;
+    description?: string;
+  };
+}
+
+export interface WPHeaderCity {
+  name: string;
+  url?: string;
+  label?: string;
+  status?: 'none' | 'badge' | 'text' | 'link' | string;
+  showLabel?: boolean;
+  isLink?: boolean;
+  active?: boolean;
+  openInNewTab?: boolean;
 }
 
 export interface WPHeader {
@@ -166,6 +259,7 @@ export interface WPHeader {
     secondary: string;
     secondaryBadge: string;
   };
+  cities?: WPHeaderCity[];
   nav: {
     about: string;
     aboutPage: string;
@@ -249,6 +343,7 @@ export interface WPFooter {
   navTitle: string;
   nav: WPFooterNav;
   mapTitle: string;
+  mapEmbedUrl?: string;
   bottomLinks: WPFooterBottomLinks;
   copyright: string;
 }
@@ -383,6 +478,11 @@ export interface WPZonesDataResponse {
 export interface WPGalleryItem {
   id: number;
   image?: string;
+  video?: string;
+  video_poster?: string;
+  videoPoster?: string;
+  poster?: string;
+  mediaType?: 'image' | 'video' | string;
   caption?: string;
   category?: string;
   src?: string;
@@ -457,7 +557,11 @@ async function fetchAPI<T>(endpoint: string): Promise<T> {
   if (!response.ok) {
     throw new Error(`API error: ${response.status}`);
   }
-  return response.json();
+  const data = await response.json();
+  if (endpoint === '/pricing') {
+    return sanitizePricingResponse(data as WPPricingResponse) as T;
+  }
+  return data;
 }
 
 /**
@@ -478,11 +582,53 @@ export interface WPPageContentBlock {
   items?: string[];
 }
 
+export interface WPCareersStat {
+  value: string;
+  label: string;
+}
+
+export interface WPCareersBenefit {
+  icon?: 'graduation' | 'briefcase' | 'users' | 'party' | string;
+  title: string;
+  text: string;
+}
+
+export interface WPCareerVacancy {
+  title: string;
+  schedule?: string;
+  salary?: string;
+  employment?: string;
+  tasksTitle?: string;
+  tasks?: string[];
+  perks?: string[];
+  buttonLabel?: string;
+}
+
+export interface WPCareersContent {
+  pageTitle?: string;
+  heroTitle?: string;
+  heroSubtitle?: string;
+  stats?: WPCareersStat[];
+  benefits?: WPCareersBenefit[];
+  vacanciesTitle?: string;
+  vacanciesSubtitle?: string;
+  vacancies?: WPCareerVacancy[];
+  applyTitle?: string;
+  formTitle?: string;
+  formText?: string;
+  successTitle?: string;
+  successText?: string;
+  directTitle?: string;
+  directText?: string;
+  directEmail?: string;
+}
+
 export interface WPPageContent {
   slug: string;
   title?: string;
   metaDescription?: string;
   blocks: WPPageContentBlock[];
+  careers?: WPCareersContent;
 }
 
 export interface WPSchoolProgram {
@@ -536,6 +682,20 @@ export interface WPContactPartnerDirection {
 
 export interface WPContactsContent {
   heroTitle?: string;
+  mapEmbedUrl?: string;
+  contactInfo?: {
+    phone?: string;
+    email?: string;
+    address?: string;
+    metro?: string;
+    workingHours?: string;
+  };
+  socialTitle?: string;
+  socialLinks?: {
+    label: string;
+    url: string;
+    type?: 'vk' | 'max' | string;
+  }[];
   partnersTitle?: string;
   partnersSubtitle?: string;
   howToGet?: WPContactRoute[];
@@ -550,7 +710,14 @@ export interface WPAboutVisitRule {
 
 export interface WPAboutGalleryPhoto {
   id: number;
-  image: string;
+  image?: string;
+  video?: string;
+  video_poster?: string;
+  videoPoster?: string;
+  poster?: string;
+  mediaType?: 'image' | 'video' | string;
+  src?: string;
+  url?: string;
   alt: string;
   caption: string;
 }

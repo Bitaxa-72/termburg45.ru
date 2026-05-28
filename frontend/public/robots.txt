@@ -1,6 +1,6 @@
 User-agent: *
 Allow: /
-Sitemap: https://termburg.ru/sitemap.xml
+Sitemap: https://termburg45.ru/sitemap.xml
 
 # Crawl-delay for polite crawling
 Crawl-delay: 1

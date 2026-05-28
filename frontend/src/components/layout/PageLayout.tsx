@@ -7,7 +7,7 @@ import UrgentNewsBanner from '@/components/shared/UrgentNewsBanner';
 import Breadcrumbs from '@/components/shared/Breadcrumbs';
 import { getSeo } from '@/seo/seoConfig';
 
-const SITE_URL = 'https://termburg.ru';
+const SITE_URL = import.meta.env.VITE_SITE_URL || 'https://termburg45.ru';
 
 interface PageLayoutProps {
   children: React.ReactNode;
@@ -24,7 +24,7 @@ const websiteSchema = {
   '@id': `${SITE_URL}/#website`,
   url: SITE_URL,
   name: 'Термбург',
-  description: 'Термальный комплекс в Москве',
+  description: 'Термальный комплекс в Зеленогорске',
   publisher: { '@id': `${SITE_URL}/#organization` },
   inLanguage: 'ru-RU',
 };
@@ -35,7 +35,7 @@ const jsonLd = {
   '@id': `${SITE_URL}/#organization`,
   name: 'Термбург',
   alternateName: 'Termburg',
-  description: 'Термальный комплекс в Москве. 12 видов парных, SPA-процедуры, бассейн, школа плавания.',
+  description: 'Термальный комплекс в Зеленогорске. Парные, SPA-процедуры, бассейны и семейный отдых.',
   url: SITE_URL,
   logo: `${SITE_URL}/images/termburg-logo.svg`,
   image: [
@@ -44,29 +44,16 @@ const jsonLd = {
     `${SITE_URL}/images/complex/gallery1.webp`,
   ],
   telephone: '+7 (909) 167-47-46',
-  email: 'info@termburg.ru',
+  email: 'info@termburg45.ru',
   address: {
     '@type': 'PostalAddress',
-    streetAddress: 'ул. Гурьянова, д. 30, 2 этаж',
-    addressLocality: 'Москва',
-    postalCode: '109388',
-    addressRegion: 'Москва',
+    streetAddress: 'ул. Парковая, 23',
+    addressLocality: 'Зеленогорск',
+    postalCode: '',
+    addressRegion: 'Красноярский край',
     addressCountry: 'RU',
   },
-  geo: {
-    '@type': 'GeoCoordinates',
-    latitude: 55.680707,
-    longitude: 37.71583,
-  },
-  hasMap: 'https://yandex.ru/maps/-/CDFgJ0fh',
-  openingHoursSpecification: [
-    {
-      '@type': 'OpeningHoursSpecification',
-      dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
-      opens: '09:00',
-      closes: '23:00',
-    },
-  ],
+  hasMap: 'https://yandex.ru/map-widget/v1/?um=constructor%3Aa5ff26733b9167607ea3603e7b5de084c83d18be6dfd491dacfa02efa516fffa&source=constructor',
   priceRange: '₽₽',
   currenciesAccepted: 'RUB',
   paymentAccepted: 'Cash, Credit Card, Debit Card',
@@ -85,8 +72,8 @@ const jsonLd = {
     { '@type': 'LocationFeatureSpecification', name: 'Кафетерий', value: true },
   ],
   sameAs: [
-    'https://vk.com/termburg',
-    'https://t.me/termburg',
+    'https://vk.com/club234323698',
+    'https://max.ru/u/f9LHodD0cOI6sfpVks80RBneR0F0vcTuG1GR1uS9Qky2HrPEneRTITCt7Lg',
   ],
 };
 
@@ -129,10 +116,7 @@ export default function PageLayout({ children, title, description, ogImage, sche
         <meta name="twitter:title" content={fullTitle} />
         {effectiveDescription && <meta name="twitter:description" content={effectiveDescription} />}
         <meta name="twitter:image" content={ogImageUrl} />
-        <meta name="geo.region" content="RU-MOW" />
-        <meta name="geo.placename" content="Москва" />
-        <meta name="geo.position" content="55.680707;37.71583" />
-        <meta name="ICBM" content="55.680707, 37.71583" />
+        <meta name="geo.placename" content="Зеленогорск" />
         {allSchemas.map((s, i) => (
           <script key={i} type="application/ld+json">{JSON.stringify(s)}</script>
         ))}

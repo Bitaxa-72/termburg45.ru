@@ -4,7 +4,7 @@
  */
 
 // Base URL for WordPress REST API
-const WP_API_BASE = import.meta.env.VITE_WP_API_URL || 'https://termburg.ru/wp-json';
+const WP_API_BASE = import.meta.env.VITE_WP_API_URL || '/wp-json';
 const TERMBURG_API = `${WP_API_BASE}/termburg/v1`;
 const WP_REST_API = `${WP_API_BASE}/wp/v2`;
 
@@ -183,7 +183,7 @@ export interface SiteSettings {
   workingHours: string;
   socialLinks: {
     vk: string;
-    telegram: string;
+    max?: string;
     instagram: string;
     youtube: string;
   };
@@ -219,7 +219,7 @@ export interface BookingFormData {
  * Get all services grouped by category
  */
 export async function getServices(): Promise<Record<string, ServiceCategory>> {
-  return fetchWithCache<Record<string, ServiceCategory>>(`${TERMBURG_API}/services`);
+  return fetchWithCache<Record<string, ServiceCategory>>(`${TERMBURG_API}/services-list`);
 }
 
 /**
@@ -242,7 +242,7 @@ export async function getSchedule(day?: string): Promise<ScheduleEvent[]> {
  * Get active promotions
  */
 export async function getPromotions(showAll = false): Promise<Promotion[]> {
-  const url = showAll ? `${TERMBURG_API}/promotions?all=true` : `${TERMBURG_API}/promotions`;
+  const url = showAll ? `${TERMBURG_API}/promotions-data?all=true` : `${TERMBURG_API}/promotions-data`;
   return fetchWithCache<Promotion[]>(url);
 }
 
