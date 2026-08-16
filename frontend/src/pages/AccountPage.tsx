@@ -3,7 +3,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   UserCircle,
   CreditCard,
-  History,
   Star,
   Edit3,
   Calendar,
@@ -26,9 +25,10 @@ import {
 import PageLayout from '@/components/layout/PageLayout';
 import Container from '@/components/ui/Container';
 import Badge from '@/components/ui/Badge';
+import LegalConsents from '@/components/shared/LegalConsents';
 import { getEmployeesOfMonth, saveEmployeesOfMonth, type Employee, defaultEmployeesOfMonth } from '@/data/employees';
 import { useAuth, useRequireAuth } from '@/context/AuthContext';
-import { bookingsApi, type Booking, type BookingStatus } from '@/services/api';
+import { type Booking, type BookingStatus } from '@/services/api';
 import { usePageContent } from '@/hooks/useWordPressData';
 import WPContentBlocks from '@/components/shared/WPContentBlocks'; /* WP_PAGE_CONTENT_HOOK */
 
@@ -66,6 +66,37 @@ const statusVariants: Record<BookingStatus, 'default' | 'success' | 'gold'> = {
   COMPLETED: 'success',
   NO_SHOW: 'default',
 };
+
+type AccountBooking = Booking & {
+  canCancel?: boolean;
+  cancelUntil?: string | null;
+  cancelReason?: string;
+  closed?: boolean;
+  entryFrom?: string | null;
+  entryTo?: string | null;
+  isNonresident?: boolean;
+  visitorsCount?: number;
+};
+
+interface AccountOrderResponse {
+  orderId: number | string;
+  status?: string;
+  total?: number | string;
+  items?: Array<{
+    name?: string;
+    quantity?: number;
+    total?: number | string;
+  }>;
+  dateCreated?: string | null;
+  canCancel?: boolean;
+  cancelUntil?: string | null;
+  cancelReason?: string;
+  closed?: boolean;
+  entryFrom?: string | null;
+  entryTo?: string | null;
+  isNonresident?: boolean;
+  visitorsCount?: number;
+}
 
 function NewsletterSubscription() {
   const [isSubscribed, setIsSubscribed] = useState(() => {
@@ -301,6 +332,7 @@ function ProfileTab() {
               className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-text-primary focus:border-primary focus:outline-none"
             />
           </div>
+          <LegalConsents />
           <div className="flex gap-3">
             <button
               type="button"
@@ -356,9 +388,10 @@ function ProfileTab() {
 }
 
 function BookingsTab() {
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookings, setBookings] = useState<AccountBooking[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   const loadBookings = async () => {
     setIsLoading(true);
@@ -370,19 +403,27 @@ function BookingsTab() {
       });
       if (!res.ok) throw new Error('Ошибка загрузки');
       const orders = await res.json();
-      const mapped = (Array.isArray(orders) ? orders : []).map((o: any) => ({
+      const mapped = (Array.isArray(orders) ? orders : []).map((o: AccountOrderResponse) => ({
         id: String(o.orderId),
         userId: '',
         serviceType: 'PACKAGE' as const,
         serviceName: o.items?.[0]?.name || 'Заказ',
-        date: o.dateCreated || '',
-        time: '',
+        date: o.entryFrom || o.dateCreated || '',
+        time: o.entryFrom && o.entryTo ? `${o.entryFrom} - ${o.entryTo}` : '',
         guests: 1,
         duration: 0,
-        totalPrice: parseFloat(o.total) || 0,
-        status: (o.status === 'completed' ? 'COMPLETED' : o.status === 'processing' ? 'CONFIRMED' : o.status === 'cancelled' ? 'CANCELLED' : 'PENDING') as BookingStatus,
+        totalPrice: Number(o.total) || 0,
+        status: (o.status === 'completed' ? 'COMPLETED' : o.status === 'processing' ? 'CONFIRMED' : (o.status === 'cancelled' || o.status === 'refunded') ? 'CANCELLED' : 'PENDING') as BookingStatus,
         createdAt: o.dateCreated || '',
         updatedAt: o.dateCreated || '',
+        canCancel: Boolean(o.canCancel),
+        cancelUntil: o.cancelUntil || null,
+        cancelReason: o.cancelReason || '',
+        closed: Boolean(o.closed),
+        entryFrom: o.entryFrom || null,
+        entryTo: o.entryTo || null,
+        isNonresident: Boolean(o.isNonresident),
+        visitorsCount: Number(o.visitorsCount) || 0,
       }));
       setBookings(mapped);
     } catch (err) {
@@ -396,8 +437,31 @@ function BookingsTab() {
     loadBookings();
   }, []);
 
-  const handleCancel = async (_bookingId: string) => {
-    alert('Для отмены заказа свяжитесь с администрацией: +7 (909) 167-47-46');
+  const handleCancel = async (bookingId: string) => {
+    const booking = bookings.find((item) => item.id === bookingId);
+    if (!booking?.canCancel) return;
+
+    const confirmed = window.confirm('Отменить заказ и вернуть оплату?');
+    if (!confirmed) return;
+
+    setCancellingId(bookingId);
+    try {
+      const token = localStorage.getItem('termburg_token');
+      const res = await fetch(`/wp-json/termburg/v1/checkout/cancel/${bookingId}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Не удалось отменить заказ');
+      await loadBookings();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось отменить заказ');
+    } finally {
+      setCancellingId(null);
+    }
   };
 
   if (isLoading) {
@@ -457,8 +521,8 @@ function BookingsTab() {
       {/* Bookings list */}
       {bookings.map((booking) => {
         const bookingDate = new Date(booking.date);
-        const isPast = bookingDate < new Date();
-        const canCancel = booking.status === 'PENDING' || booking.status === 'CONFIRMED';
+        const isPast = booking.closed || bookingDate < new Date();
+        const canCancel = Boolean(booking.canCancel);
 
         return (
           <div
@@ -475,16 +539,26 @@ function BookingsTab() {
                 <div className="flex flex-wrap items-center gap-3 mt-2">
                   <div className="flex items-center gap-1.5 text-sm text-text-secondary">
                     <Calendar className="h-4 w-4" />
-                    {bookingDate.toLocaleDateString('ru-RU', {
-                      day: 'numeric',
-                      month: 'long',
-                      year: 'numeric',
-                    })}
+                    {booking.entryFrom && booking.entryTo
+                      ? `${new Date(booking.entryFrom).toLocaleDateString('ru-RU')} - ${new Date(booking.entryTo).toLocaleDateString('ru-RU')}`
+                      : bookingDate.toLocaleDateString('ru-RU', {
+                          day: 'numeric',
+                          month: 'long',
+                          year: 'numeric',
+                        })}
                   </div>
+                  {booking.time && !booking.isNonresident && (
                   <div className="flex items-center gap-1.5 text-sm text-text-secondary">
                     <Clock className="h-4 w-4" />
                     {booking.time}
                   </div>
+                  )}
+                  {booking.isNonresident && booking.cancelUntil && (
+                    <div className="flex items-center gap-1.5 text-sm text-text-secondary">
+                      <Clock className="h-4 w-4" />
+                      Отмена до {new Date(booking.cancelUntil).toLocaleDateString('ru-RU')}
+                    </div>
+                  )}
                 </div>
               </div>
               <Badge variant={statusVariants[booking.status]}>
@@ -497,9 +571,9 @@ function BookingsTab() {
                 <span className="text-lg font-bold text-primary">
                   {booking.totalPrice.toLocaleString('ru-RU')} ₽
                 </span>
-                {booking.guests > 1 && (
+                {(booking.visitorsCount || booking.guests) > 1 && (
                   <span className="text-sm text-text-secondary">
-                    {booking.guests} {booking.guests > 4 ? 'гостей' : 'гостя'}
+                    {booking.visitorsCount || booking.guests} {(booking.visitorsCount || booking.guests) > 4 ? 'гостей' : 'гостя'}
                   </span>
                 )}
               </div>
@@ -507,9 +581,10 @@ function BookingsTab() {
               {canCancel && !isPast && (
                 <button
                   onClick={() => handleCancel(booking.id)}
-                  className="text-sm text-red-500 hover:text-red-600 transition-colors"
+                  disabled={cancellingId === booking.id}
+                  className="text-sm text-red-500 hover:text-red-600 transition-colors disabled:opacity-50"
                 >
-                  Отменить
+                  {cancellingId === booking.id ? 'Отменяем...' : 'Отменить и вернуть'}
                 </button>
               )}
 
@@ -858,6 +933,10 @@ export default function AccountPage() {
 
   // Check for payment success
   useEffect(() => {
+    if (searchParams.get('tab') === 'bookings' || searchParams.get('cancelOrder')) {
+      setActiveTab('bookings');
+    }
+
     if (searchParams.get('payment') === 'success') {
       setActiveTab('bookings');
       // Clean up URL

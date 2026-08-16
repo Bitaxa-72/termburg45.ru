@@ -57,6 +57,12 @@ const allSearchData: SearchItem[] = [
     url: '/cafe',
     keywords: ['кафе', 'еда', 'меню', 'напитки', 'кафетерий', 'чай'],
   },
+  {
+    title: 'Фотоуслуги',
+    description: 'Фотосессии, печать фотографий и магниты',
+    url: '/photo-services',
+    keywords: ['фотоуслуги', 'фото', 'фотосессия', 'печать фото', 'магниты', 'print photo'],
+  },
 
   // Schedule & Promotions
   {
@@ -175,6 +181,6 @@ const allSearchData: SearchItem[] = [
   },
 ];
 
-const hiddenSearchUrls = new Set(['/services', '/swimming-school', '/steam-school', '/cafe']);
+const hiddenSearchUrls = new Set(['/services', '/swimming-school', '/steam-school']);
 
 export const searchData: SearchItem[] = allSearchData.filter((item) => !hiddenSearchUrls.has(item.url));

@@ -11,6 +11,7 @@ import { contactInfo as fallbackContact, type RouteDirection } from '@/data/cont
 import { useSettings, useContactsContent } from '@/hooks/useWordPressData';
 import { usePageContent } from '@/hooks/useWordPressData';
 import WPContentBlocks from '@/components/shared/WPContentBlocks'; /* WP_PAGE_CONTENT_HOOK */
+import LegalConsents from '@/components/shared/LegalConsents';
 
 const routeIcons: Record<RouteDirection['icon'], typeof Train> = {
   metro: Train,
@@ -25,6 +26,16 @@ const routeRtt: Record<RouteDirection['icon'], string> = {
 };
 
 const YANDEX_MAP_EMBED_URL = 'https://yandex.ru/map-widget/v1/?um=constructor%3Aa5ff26733b9167607ea3603e7b5de084c83d18be6dfd491dacfa02efa516fffa&source=constructor';
+const CONTACT_MAP_LINKS = [
+  {
+    label: 'В Яндекс Картах',
+    href: 'https://yandex.ru/maps/20088/zelenogorsk/?ll=94.563038%2C56.104812&mode=whatshere&whatshere%5Bpoint%5D=94.563039%2C56.104814&whatshere%5Bzoom%5D=17.565704&z=17',
+  },
+  {
+    label: 'В 2GIS',
+    href: 'https://2gis.ru/krasnoyarsk/firm/70000001110293851',
+  },
+];
 
 const fallbackPartnerDirections = [
   { icon: Building2, title: 'Корпоративные мероприятия', description: 'Тимбилдинги, корпоративы, праздники' },
@@ -178,6 +189,21 @@ export default function ContactsPage() {
                 <p className="text-sm text-text-secondary mb-1">Часы работы</p>
                 <p className="text-lg font-medium text-text-primary">{contactInfo.workingHours}</p>
               </div>
+            </div>
+
+            <div className="contacts-page__map-links">
+              {CONTACT_MAP_LINKS.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="contacts-page__map-link"
+                >
+                  <ExternalLink className="contacts-page__map-link-icon" />
+                  {link.label}
+                </a>
+              ))}
             </div>
 
             <div className="pt-4 border-t border-border">
@@ -347,6 +373,7 @@ export default function ContactsPage() {
                     className="w-full rounded-xl bg-background border border-border/50 px-4 py-3 text-sm text-text-primary placeholder:text-text-secondary/50 focus:border-primary focus:outline-none transition-colors resize-none"
                   />
                 </div>
+                <LegalConsents />
                 <div className="flex flex-wrap items-center gap-4">
                   <button
                     type="submit"

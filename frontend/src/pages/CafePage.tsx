@@ -11,30 +11,22 @@ import Container from '@/components/ui/Container';
 import Section from '@/components/ui/Section';
 import Badge from '@/components/ui/Badge';
 import { useCafe } from '@/hooks/useWordPressData';
-import { cafeMenu as fallbackMenu } from '@/data/cafe';
 import { usePageContent } from '@/hooks/useWordPressData';
 import WPContentBlocks from '@/components/shared/WPContentBlocks'; /* WP_PAGE_CONTENT_HOOK */
 
-// Menu slides data
-const menuSlides = [
-  {
-    id: 'main',
-    title: 'Основное меню',
-    image: '/images/menu/menu-0.jpg',
-  },
-  {
-    id: 'kids',
-    title: 'Детское меню',
-    image: '/images/menu/kids-0.jpg',
-  },
-];
+type MenuSlide = {
+  id: string;
+  title: string;
+  image: string;
+};
 
-// Menu Slider Component
-type MenuSlide = typeof menuSlides[number];
-
-function MenuSlider({ slides = menuSlides, title = 'Меню' }: { slides?: MenuSlide[]; title?: string }) {
+function MenuSlider({ slides, title = 'Меню' }: { slides: MenuSlide[]; title?: string }) {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [touchStart, setTouchStart] = useState<number | null>(null);
+
+  if (!slides.length) {
+    return null;
+  }
 
   const nextSlide = () => {
     setCurrentSlide((prev) => (prev + 1) % slides.length);
@@ -148,8 +140,7 @@ function CafeMenuSection({ wpCafe, loading }: { wpCafe: any; loading: boolean })
       }))
     : null;
 
-  const filledWpCategories = (wpCategories || []).filter((cat: any) => cat.name && cat.items.length > 0);
-  const categories = filledWpCategories.length > 0 ? filledWpCategories : fallbackMenu;
+  const categories = (wpCategories || []).filter((cat: any) => cat.name && cat.items.length > 0);
 
   if (loading) {
     return (
@@ -199,17 +190,9 @@ export default function CafePage() {
   // Если в админке для slug «cafe» добавлены блоки — они показываются после PageHero.
   const { data: pageContent } = usePageContent('cafe');
   const { data: wpCafe, loading } = useCafe();
-  const cafeSlides = menuSlides.map((fallback) => {
-    const adminSlide = Array.isArray(wpCafe?.menuSlides)
-      ? wpCafe.menuSlides.find((slide: any) => slide.id === fallback.id)
-      : null;
-
-    return {
-      ...fallback,
-      title: adminSlide?.title || fallback.title,
-      image: adminSlide?.image || fallback.image,
-    };
-  });
+  const adminSlides = Array.isArray(wpCafe?.menuSlides)
+    ? wpCafe.menuSlides.filter((slide: any) => slide?.image)
+    : [];
 
   return (
     <PageLayout title="Кафетерий" description="Кафетерий термального комплекса Термбург: здоровые блюда, травяные чаи, напитки и закуски. Меню для восстановления сил после парных и SPA.">
@@ -221,7 +204,7 @@ export default function CafePage() {
       {pageContent?.blocks?.length > 0 && <WPContentBlocks blocks={pageContent.blocks} />}
 
       {/* Menu Slider */}
-      <MenuSlider slides={cafeSlides} title={(wpCafe?.menuTitle as string) || 'Меню'} />
+      <MenuSlider slides={adminSlides} title={(wpCafe?.menuTitle as string) || 'Меню'} />
 
       {/* Menu Categories from WP */}
       <CafeMenuSection wpCafe={wpCafe} loading={loading} />

@@ -21,11 +21,13 @@ import type {
   WPScheduleEvent,
   WPPromotion,
   WPCafeResponse,
+  WPPhotoServicesResponse,
   WPTermlin,
   WPTermlinyContent,
   WPSchoolsContent,
   WPContactsContent,
   WPAboutContent,
+  WPFamilyContent,
 } from '../api/wordpress';
 import { termliny as fallbackTermliny, type Termlin } from '../data/termliny';
 
@@ -77,14 +79,49 @@ export function usePageContent(slug: string) {
 
 // Pricing hook
 export function usePricing() {
-  return useAPI<WPPricingResponse>(api.getPricing, {
+  const fallback: WPPricingResponse = {
     weekday: [],
     weekend: [],
     subscriptions: [],
     certificates: [],
     giftBoxes: [],
     merchItems: [],
-  });
+  };
+  const [data, setData] = useState<WPPricingResponse>(fallback);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const load = () => {
+      api.getPricing()
+        .then((result) => {
+          if (mounted) {
+            setData(result);
+            setLoading(false);
+            setError(null);
+          }
+        })
+        .catch((err) => {
+          if (mounted) {
+            console.error('API Error:', err);
+            setError(err);
+            setLoading(false);
+          }
+        });
+    };
+
+    load();
+    const interval = window.setInterval(load, 60000);
+
+    return () => {
+      mounted = false;
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  return { data, loading, error };
 }
 
 // Team hook
@@ -134,6 +171,10 @@ export function useAboutContent() {
     visitRules: [],
     galleryPhotos: [],
   });
+}
+
+export function useFamilyContent() {
+  return useAPI<WPFamilyContent>(api.getFamilyContent, {});
 }
 
 // Settings hook
@@ -397,6 +438,10 @@ export function useSchedule() {
   return useAPI<WPScheduleEvent[]>(api.getSchedule, []);
 }
 
+export function useTodaySchedule() {
+  return useAPI<WPScheduleEvent[]>(api.getTodaySchedule, []);
+}
+
 // Promotions hook
 export function usePromotions() {
   return useAPI<WPPromotion[]>(api.getPromotions, []);
@@ -405,4 +450,8 @@ export function usePromotions() {
 // Cafe hook
 export function useCafe() {
   return useAPI<WPCafeResponse>(api.getCafe, {});
+}
+
+export function usePhotoServices() {
+  return useAPI<WPPhotoServicesResponse>(api.getPhotoServices, {});
 }

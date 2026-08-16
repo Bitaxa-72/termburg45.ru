@@ -49,7 +49,7 @@ export default function Section({
           <div className="mb-6">
             <h2
               className={clsx(
-                'font-heading text-3xl md:text-4xl font-bold text-center',
+                'font-heading text-2xl sm:text-3xl md:text-4xl font-bold text-center break-words',
                 dark ? 'text-white' : 'text-text-primary',
               )}
             >
@@ -58,7 +58,7 @@ export default function Section({
             {subtitle && (
               <p
                 className={clsx(
-                  'text-lg text-center mt-4 max-w-2xl mx-auto',
+                  'text-lg text-center mt-4 max-w-2xl mx-auto break-words',
                   dark ? 'text-white/70' : 'text-text-secondary',
                 )}
               >

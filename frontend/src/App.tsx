@@ -7,6 +7,7 @@ import { useBooking } from '@/context/BookingContext';
 import { useImagePreloader } from '@/hooks/useImage';
 import OfferPage from '@/pages/OfferPage';
 import PrivacyPage from '@/pages/PrivacyPage';
+import PersonalDataConsentPage from '@/pages/PersonalDataConsentPage';
 import RulesPage from '@/pages/RulesPage';
 
 // Lazy load modals - they're only needed when opened
@@ -26,6 +27,7 @@ const ServicesPage = lazy(() => import('@/pages/ServicesPage'));
 const PromotionsPage = lazy(() => import('@/pages/PromotionsPage'));
 const ContactsPage = lazy(() => import('@/pages/ContactsPage'));
 const CafePage = lazy(() => import('@/pages/CafePage'));
+const PhotoServicesPage = lazy(() => import('@/pages/PhotoServicesPage'));
 const TermlinyPage = lazy(() => import('@/pages/TermlinyPage'));
 const NewsPage = lazy(() => import('@/pages/NewsPage'));
 const PartnersPage = lazy(() => import('@/pages/PartnersPage'));
@@ -44,6 +46,7 @@ const PoolsPage = lazy(() => import('@/pages/PoolsPage'));
 const SteamRoomsPage = lazy(() => import('@/pages/SteamRoomsPage'));
 const PlungePoolsPage = lazy(() => import('@/pages/PlungePoolsPage'));
 const JacuzziPage = lazy(() => import('@/pages/JacuzziPage'));
+const YooKassaReturnPage = lazy(() => import('@/pages/YooKassaReturnPage'));
 
 function LoadingFallback() {
   return (
@@ -138,12 +141,14 @@ export default function App() {
           <Route path="/promotions" element={<PromotionsPage />} />
           <Route path="/contacts" element={<ContactsPage />} />
           <Route path="/cafe" element={<CafePage />} />
+          <Route path="/photo-services" element={<PhotoServicesPage />} />
           <Route path="/termliny" element={<TermlinyPage />} />
           <Route path="/news" element={<NewsPage />} />
           <Route path="/partners" element={<PartnersPage />} />
           <Route path="/careers" element={<CareersPage />} />
           <Route path="/offer" element={<OfferPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/soglasie-na-obrabotku-personalnyh-dannyh" element={<PersonalDataConsentPage />} />
           <Route path="/rules" element={<RulesPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/account" element={<AccountPage />} />
@@ -155,6 +160,7 @@ export default function App() {
           <Route path="/steam-rooms" element={<SteamRoomsPage />} />
           <Route path="/jacuzzi" element={<JacuzziPage />} />
           <Route path="/plunge-pools" element={<PlungePoolsPage />} />
+          <Route path="/yookassa/returnUrl" element={<YooKassaReturnPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>

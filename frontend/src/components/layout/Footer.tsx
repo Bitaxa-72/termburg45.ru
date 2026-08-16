@@ -11,7 +11,7 @@ function isExternalUrl(url: string): boolean {
 export default function Footer() {
   const { data: footer } = useFooter();
   const externalLinks = (footer.externalLinks || []).filter((link) => isExternalUrl(link.url));
-  const hiddenFooterLinks = new Set(['/services', '/swimming-school', '/steam-school', '/cafe']);
+  const hiddenFooterLinks = new Set(['/services', '/swimming-school', '/steam-school']);
   const navCol1 = [
     { to: '/about', label: footer.nav?.about || 'О Термбурге' },
     { to: '/termliny', label: footer.nav?.termliny || 'Термлины' },
@@ -25,6 +25,7 @@ export default function Footer() {
     { to: '/promotions', label: footer.nav?.promotions || 'Акции' },
     { to: '/news', label: footer.nav?.news || 'Новости' },
     { to: '/cafe', label: footer.nav?.cafe || 'Кафетерий' },
+    { to: '/photo-services', label: 'Фотоуслуги' },
     { to: '/contacts', label: footer.nav?.contacts || 'Контакты' },
   ].filter((link) => link.label && !hiddenFooterLinks.has(link.to));
   const bottomLinks = [
@@ -32,6 +33,7 @@ export default function Footer() {
     { to: '/careers', label: footer.bottomLinks?.careers || 'Вакансии' },
     { to: '/offer', label: footer.bottomLinks?.offer || 'Публичная оферта' },
     { to: '/privacy', label: footer.bottomLinks?.privacy || 'Политика конфиденциальности' },
+    { to: '/soglasie-na-obrabotku-personalnyh-dannyh', label: 'Согласие на обработку персональных данных' },
     { to: '/rules', label: footer.bottomLinks?.rules || 'Правила комплекса' },
   ].filter((link) => link.label);
 

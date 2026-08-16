@@ -57,12 +57,10 @@ function termburg_partner_inquiry($request) {
     return new WP_REST_Response(array("success" => true, "message" => "Запрос отправлен"), 200);
 }
 
-/**
- * WooCommerce new order — notify lead emails
- */
-add_action("woocommerce_new_order", function($order_id) {
+function termburg_send_order_lead_email($order_id) {
     $order = wc_get_order($order_id);
     if (!$order) return;
+    if ($order->get_meta("_termburg_lead_email_sent")) return;
 
     $name = $order->get_billing_first_name() . " " . $order->get_billing_last_name();
     $email = $order->get_billing_email();
@@ -84,5 +82,12 @@ add_action("woocommerce_new_order", function($order_id) {
     $body .= "\n---\nОтправлено с сайта " . termburg_lead_site_domain();
 
     $headers = array("Content-Type: text/plain; charset=UTF-8");
-    wp_mail(termburg_lead_emails(), $subject, $body, $headers);
-});
+    $sent = wp_mail(termburg_lead_emails(), $subject, $body, $headers);
+    if ($sent) {
+        $order->update_meta_data("_termburg_lead_email_sent", current_time("mysql"));
+        $order->save();
+    }
+}
+
+add_action("termburg_checkout_order_created", "termburg_send_order_lead_email", 10, 1);
+add_action("woocommerce_checkout_order_processed", "termburg_send_order_lead_email", 10, 1);

@@ -17,6 +17,11 @@ export interface WPPricingItem {
   period?: string;
   adultPrice: number;
   childPrice: number;
+  fridayWeekendAllDay?: boolean;
+  availableUntil?: string;
+  noticeLines?: string[];
+  purchaseTimeFrom?: string;
+  purchaseTimeTo?: string;
   discount: number | null;
   description?: string;
   badge?: string;
@@ -33,6 +38,17 @@ export interface WPDiscountPricingItem {
 export interface WPSpecialWeekendDate {
   date: string;
   label: string;
+}
+
+export interface WPMorningEntryRestriction {
+  active: boolean;
+  enabled?: boolean;
+  date?: string;
+  until?: string;
+  untilTime?: string;
+  timezone?: string;
+  notice?: string;
+  tariffs?: string[];
 }
 
 export interface WPBookingModalContent {
@@ -57,6 +73,21 @@ export interface WPBookingModalContent {
   emailPlaceholder?: string;
   submitLabel?: string;
   whatToBringLabel?: string;
+  additionalServices?: WPModalServiceCategory[];
+}
+
+export interface WPModalServiceCategory {
+  id: string;
+  title: string;
+  items: WPModalServiceItem[];
+}
+
+export interface WPModalServiceItem {
+  id: string;
+  name: string;
+  price: number;
+  duration: string;
+  description: string;
 }
 
 export interface WPPurchaseModalContent {
@@ -75,6 +106,28 @@ export interface WPPurchaseModalContent {
   authNotice?: string;
   submitPrefix?: string;
   processingLabel?: string;
+}
+
+export interface WPNonresidentTariffContent {
+  question?: string;
+  notice?: string;
+  yesLabel?: string;
+  noLabel?: string;
+  formTitle?: string;
+  formSubtitle?: string;
+  entryFromLabel?: string;
+  entryToLabel?: string;
+  guestsTitle?: string;
+  addGuestLabel?: string;
+  fullNameLabel?: string;
+  birthDateLabel?: string;
+  birthPlaceLabel?: string;
+  childrenUnder14Label?: string;
+  childNotice?: string;
+  parentConfirmText?: string;
+  minGuests?: number;
+  leadDays?: number;
+  consentText?: string;
 }
 
 export interface WPPricingContent {
@@ -101,6 +154,7 @@ export interface WPPricingContent {
   merchSubtitle?: string;
   bookingModal?: WPBookingModalContent;
   purchaseModal?: WPPurchaseModalContent;
+  nonresidentTariff?: WPNonresidentTariffContent;
 }
 
 export interface WPGiftBoxItem {
@@ -135,6 +189,7 @@ export interface WPPricingResponse {
   pensioner?: WPDiscountPricingItem[];
   specialWeekendDates?: string[];
   specialWeekendDateDetails?: WPSpecialWeekendDate[];
+  morningEntryRestriction?: WPMorningEntryRestriction;
   overtime?: { type: string; ratePerMin: number }[];
   pricingContent?: WPPricingContent;
   giftBoxes?: WPGiftBox[];
@@ -492,7 +547,8 @@ export interface WPGalleryItem {
 }
 
 export interface WPScheduleEvent {
-  id: number;
+  id: number | string;
+  date?: string;
   name?: string;
   title?: string;
   description: string;
@@ -500,12 +556,14 @@ export interface WPScheduleEvent {
   duration: string;
   day?: string[];
   weekdays?: string[];
-  type?: 'free' | 'paid' | 'special' | string;
+  type?: 'free' | 'paid' | 'special' | 'closed' | string;
   location?: string;
   isFree?: boolean;
   price: number | null;
   instructor?: string;
   highlight: boolean;
+  closed?: boolean;
+  sanitaryDay?: boolean;
 }
 
 export interface WPPromotion {
@@ -548,6 +606,27 @@ export interface WPCafeResponse {
   menuSubtitle?: string;
   menuSlides?: WPCafeMenuSlide[];
   categories?: WPCafeCategory[] | Record<string, WPCafeCategory>;
+  [key: string]: unknown;
+}
+
+export interface WPPhotoServiceItem {
+  name: string;
+  note?: string;
+  price: number;
+}
+
+export interface WPPhotoServiceCategory {
+  id?: string;
+  name: string;
+  items: WPPhotoServiceItem[];
+}
+
+export interface WPPhotoServicesResponse {
+  priceTitle?: string;
+  priceImage?: string;
+  categoriesTitle?: string;
+  categoriesSubtitle?: string;
+  categories?: WPPhotoServiceCategory[] | Record<string, WPPhotoServiceCategory>;
   [key: string]: unknown;
 }
 
@@ -727,6 +806,59 @@ export interface WPAboutContent {
   galleryPhotos?: WPAboutGalleryPhoto[];
 }
 
+export interface WPFamilyService {
+  id: string;
+  icon?: 'waves' | 'graduation' | 'thermometer' | 'heart' | 'party' | 'sparkles' | string;
+  title: string;
+  description: string;
+  features: string[];
+  image: string;
+  link?: string;
+  linkText?: string;
+  badge?: string;
+  price?: string;
+  visible?: boolean;
+}
+
+export interface WPFamilyContent {
+  pageTitle?: string;
+  metaDescription?: string;
+  heroTitle?: string;
+  heroSubtitle?: string;
+  heroImage?: string;
+  intro?: {
+    title?: string;
+    text?: string;
+  };
+  services?: {
+    title?: string;
+    subtitle?: string;
+    items?: WPFamilyService[];
+  };
+  schedule?: {
+    title?: string;
+    text?: string;
+    buttonText?: string;
+    link?: string;
+  };
+  safety?: {
+    title?: string;
+    subtitle?: string;
+    rules?: string[];
+    linkText?: string;
+    link?: string;
+  };
+  cta?: {
+    title?: string;
+    text?: string;
+    primaryButton?: string;
+    secondaryButton?: string;
+    secondaryLink?: string;
+    phoneLabel?: string;
+    phone?: string;
+  };
+}
+
 export const api = {
   // Pricing
   getPricing: () => fetchAPI<WPPricingResponse>('/pricing'),
@@ -749,6 +881,7 @@ export const api = {
   getSchoolsContent: () => fetchAPI<WPSchoolsContent>('/schools-content'),
   getContactsContent: () => fetchAPI<WPContactsContent>('/contacts-content'),
   getAboutContent: () => fetchAPI<WPAboutContent>('/about-content'),
+  getFamilyContent: () => fetchAPI<WPFamilyContent>('/family-content'),
 
   // Settings
   getSettings: () => fetchAPI<WPSettings>('/settings'),
@@ -785,12 +918,15 @@ export const api = {
 
   // Schedule
   getSchedule: () => fetchAPI<WPScheduleEvent[]>('/schedule'),
+  getTodaySchedule: () => fetchAPI<WPScheduleEvent[]>('/schedule?view=today'),
 
   // Promotions
   getPromotions: () => fetchAPI<WPPromotion[]>('/promotions-data'),
 
   // Cafe
   getCafe: () => fetchAPI<WPCafeResponse>('/cafe'),
+
+  getPhotoServices: () => fetchAPI<WPPhotoServicesResponse>('/photo-services'),
 };
 
 export default api;

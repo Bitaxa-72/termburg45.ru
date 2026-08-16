@@ -60,6 +60,9 @@ npm run dev               # http://localhost:3001
 
 См. `HANDOVER.md`, раздел «Деплой и сборка».
 
+Важно: обычная сборка проекта — `npm run build`, это Vite build без prerender.
+Prerender для этого проекта не используется; `build:prerender` оставлен только как ручной экспериментальный режим.
+
 Кратко:
 ```bash
 cp deploy.env.example deploy.env

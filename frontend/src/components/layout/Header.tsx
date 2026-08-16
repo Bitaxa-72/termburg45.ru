@@ -29,6 +29,8 @@ function createNavItems(header: WPHeader): NavItem[] {
     label: header.nav.services,
     children: [
       { to: '/pricing', label: header.nav.pricing, image: '/images/nav/pricing.png' },
+      { to: '/cafe', label: header.nav.cafe, image: '/images/nav/cafe.png' },
+      { to: '/photo-services', label: 'Фотоуслуги', image: '/images/nav/services.png' },
     ],
   },
   { label: header.nav.schedule, to: '/schedule', image: '/images/nav/schedule.png' },
@@ -57,6 +59,8 @@ function createMobileGroups(header: WPHeader) {
     title: header.mobileGroups.services,
     links: [
       { to: '/pricing', label: header.nav.pricing },
+      { to: '/cafe', label: header.nav.cafe },
+      { to: '/photo-services', label: 'Фотоуслуги' },
       { to: '/schedule', label: header.nav.schedule },
     ],
   },

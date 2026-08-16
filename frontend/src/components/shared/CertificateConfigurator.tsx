@@ -2,6 +2,8 @@ import { useState, useRef, useEffect, memo } from 'react';
 import { toPng } from 'html-to-image';
 import JsBarcode from 'jsbarcode';
 import { Gift, Sparkles, Heart, Star, Check, Plus } from 'lucide-react';
+import { useHeader } from '@/hooks/useWordPressData';
+import LegalConsents from '@/components/shared/LegalConsents';
 
 function formatPhone(value: string): string {
   const digits = value.replace(/\D/g, '');
@@ -180,6 +182,7 @@ const CertificateConfigurator = memo(function CertificateConfigurator({
   showDescription = true,
   showPreview = true,
 }: Props) {
+  const { data: header } = useHeader();
   const [, setWpCertsLoaded] = useState(false);
   useEffect(() => {
     let active = true;
@@ -224,6 +227,7 @@ const CertificateConfigurator = memo(function CertificateConfigurator({
 
   const selectedHolidayData = certificateHolidays.find(h => h.id === selectedHoliday) || certificateHolidays[0];
   const selectedColorData = certificateColors.find(c => c.id === selectedColor) || certificateColors[0];
+  const certificatePhone = header.phone || '+7 (909) 167-47-46';
   const isCertAmountValid = isValidCertificateAmount(certAmount);
   const previewFrameRef = useRef<HTMLDivElement>(null);
   const frontCaptureRef = useRef<HTMLDivElement>(null);
@@ -415,7 +419,7 @@ const CertificateConfigurator = memo(function CertificateConfigurator({
           </div>
           <div className={`text-[10px] ${certText.muted} space-y-0.5`}>
             <p>Красноярский край, г. Зеленогорск, ул. Парковая, 23</p>
-            <p>+7 (909) 167-47-46</p>
+            <p>{certificatePhone}</p>
             <p className="text-primary font-semibold">termburg45.ru</p>
           </div>
         </div>
@@ -745,6 +749,8 @@ const CertificateConfigurator = memo(function CertificateConfigurator({
                 ))}
               </div>
             </div>
+
+            <LegalConsents />
 
             <button
               type="button"

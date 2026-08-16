@@ -4,11 +4,11 @@
 # ============================================================================
 #
 # Что делает:
-# 1. Собирает фронтенд (vite build + prerender статических HTML по маршрутам)
+# 1. Собирает фронтенд (обычный Vite build, без prerender)
 # 2. Создаёт snapshot текущей версии на сервере (на случай отката)
 # 3. Загружает новый build/: HTML/прочее синхронизирует с --delete, assets/ догружает без удаления старых хэшей
 # 4. НЕ трогает: wp-admin/, wp-content/, wp-includes/, wp-config.php, wp-index.php
-# 5. После заливки — sanity-check: curl главной + одной prerender'енной страницы
+# 5. После заливки — sanity-check: curl главной + SPA-маршрута
 #
 # Почему assets/ без --delete:
 # Открытая вкладка может держать старый app/chunk и запросить lazy chunk уже после деплоя.
@@ -100,7 +100,7 @@ fi
 # Сборка
 # ----------------------------------------------------------------------------
 if [ "$SKIP_BUILD" = false ]; then
-  echo "📦 [1/5] Сборка фронтенда (vite build + prerender)..."
+  echo "📦 [1/5] Сборка фронтенда (vite build, без prerender)..."
   cd frontend
   npm run build
   cd ..
@@ -124,13 +124,7 @@ if [ "$SKIP_BUILD" = false ]; then
     exit 1
   fi
 
-  # Sanity-check: prerender создал /about/index.html и т.д.
-  if [ ! -f "$LOCAL_BUILD/about/index.html" ]; then
-    echo "❌ Prerender не сработал — нет $LOCAL_BUILD/about/index.html"
-    echo "    Проверь scripts/prerender-meta.mjs"
-    exit 1
-  fi
-  echo "✅ Сборка готова, prerender создал статические HTML"
+  echo "✅ Сборка готова"
 fi
 
 if [ -f "$LOCAL_BUILD/.htaccess" ] && grep -q 'HIDDEN_LOGIN_SLUG' "$LOCAL_BUILD/.htaccess"; then
@@ -195,23 +189,17 @@ fi
 HTACCESS_OK=$(ssh -i "$SSH_KEY" "$SSH_USER@$SSH_HOST" "test -f '$REMOTE_DIR/.htaccess' && echo yes || echo no")
 echo "    .htaccess на месте: $HTACCESS_OK"
 
-# Проверка что prerender'енные страницы загружены
-ABOUT_HTML=$(ssh -i "$SSH_KEY" "$SSH_USER@$SSH_HOST" "test -f '$REMOTE_DIR/about/index.html' && echo yes || echo no")
-echo "    /about/index.html: $ABOUT_HTML"
-
 # ----------------------------------------------------------------------------
 # Smoke-test через curl
 # ----------------------------------------------------------------------------
 echo "🌐 [5/5] Smoke-test через curl..."
-HOME_TITLE=$(curl -s https://termburg45.ru/ | grep -oP '(?<=<title>)[^<]+' | head -1)
-ABOUT_TITLE=$(curl -s https://termburg45.ru/about | grep -oP '(?<=<title>)[^<]+' | head -1)
-echo "    Главная title: $HOME_TITLE"
-echo "    /about title:  $ABOUT_TITLE"
+HOME_STATUS=$(curl -s -o /dev/null -w '%{http_code}' https://termburg45.ru/)
+SCHEDULE_STATUS=$(curl -s -o /dev/null -w '%{http_code}' https://termburg45.ru/schedule)
+echo "    / status:         $HOME_STATUS"
+echo "    /schedule status: $SCHEDULE_STATUS"
 
-if [ "$HOME_TITLE" = "$ABOUT_TITLE" ]; then
-  echo "❌ ОШИБКА: title главной и /about совпадают!"
-  echo "    Это значит prerender или .htaccess не работают на проде."
-  echo "    Проверь что .htaccess корректный и mod_rewrite включён."
+if [ "$HOME_STATUS" != "200" ] || [ "$SCHEDULE_STATUS" != "200" ]; then
+  echo "❌ ОШИБКА: главная или SPA-маршрут не отдают 200."
   exit 1
 fi
 

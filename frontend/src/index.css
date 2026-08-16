@@ -80,6 +80,32 @@ p, span, a, li {
   .section-padding {
     @apply py-6 md:py-10;
   }
+
+  .contacts-page__map-links {
+    @apply flex flex-wrap gap-3 pt-1;
+  }
+
+  .contacts-page__map-link {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-primary/25 bg-primary/10 px-4 py-2.5 text-sm font-semibold text-primary transition-all duration-300 hover:bg-primary hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background;
+  }
+
+  .contacts-page__map-link-icon {
+    @apply h-4 w-4 flex-shrink-0;
+  }
+
+  .pricing-card__person-price-notice {
+    @apply mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-center text-xs font-semibold text-red-700;
+  }
+
+  @media (max-width: 640px) {
+    .contacts-page__map-links {
+      @apply flex-col;
+    }
+
+    .contacts-page__map-link {
+      @apply w-full;
+    }
+  }
 }
 
 /* Ornamental background pattern */
@@ -258,6 +284,64 @@ p, span, a, li {
 .scrollbar-hide {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.legal-consents {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: rgb(95 86 75);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.legal-consents__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.legal-consents__checkbox {
+  margin-top: 2px;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  border-radius: 4px;
+  accent-color: #ba9b4f;
+}
+
+.legal-consents__text {
+  min-width: 0;
+}
+
+.legal-consents__link {
+  color: #ba9b4f;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 0.2s ease;
+}
+
+.legal-consents__link:hover {
+  color: #d4b366;
+}
+
+.legal-consents--dark {
+  color: rgb(255 255 255 / 0.58);
+}
+
+.legal-consents--dark .legal-consents__link {
+  color: rgb(255 255 255 / 0.82);
+}
+
+.legal-consents--dark .legal-consents__link:hover {
+  color: #ba9b4f;
+}
+
+@media (max-width: 480px) {
+  .legal-consents {
+    font-size: 12px;
+  }
 }
 
 /* Reduced motion: stop video autoplay and animations */

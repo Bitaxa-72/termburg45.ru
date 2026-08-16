@@ -41,6 +41,8 @@ function termburg_register_user($request) {
     $password = isset($params["password"]) ? $params["password"] : "";
     $name = sanitize_text_field(isset($params["name"]) ? $params["name"] : "");
     $phone = sanitize_text_field(isset($params["phone"]) ? $params["phone"] : "");
+    $order_id = intval(isset($params["orderId"]) ? $params["orderId"] : 0);
+    $order_key = sanitize_text_field(isset($params["orderKey"]) ? $params["orderKey"] : "");
 
     if (empty($email) || empty($password)) {
         return new WP_REST_Response(array("error" => "Email and password required"), 400);
@@ -52,6 +54,21 @@ function termburg_register_user($request) {
 
     if (strlen($password) < 6) {
         return new WP_REST_Response(array("error" => "Password must be at least 6 characters"), 400);
+    }
+
+    $order_to_claim = null;
+    if ($order_id || $order_key) {
+        if (!$order_id || !$order_key || !function_exists("termburg_checkout_get_claimable_order")) {
+            return new WP_REST_Response(array("error" => "Invalid order claim"), 400);
+        }
+
+        $order_to_claim = termburg_checkout_get_claimable_order($order_id, $order_key, $email);
+        if (is_wp_error($order_to_claim)) {
+            return new WP_REST_Response(array("error" => $order_to_claim->get_error_message()), 400);
+        }
+        if ($order_to_claim->get_customer_id()) {
+            return new WP_REST_Response(array("error" => "Order already belongs to an account"), 409);
+        }
     }
 
     $user_id = wp_create_user($email, $password, $email);
@@ -67,6 +84,11 @@ function termburg_register_user($request) {
 
     if ($phone) {
         update_user_meta($user_id, "billing_phone", $phone);
+    }
+
+    if ($order_to_claim) {
+        $order_to_claim->set_customer_id($user_id);
+        $order_to_claim->save();
     }
 
     $token = termburg_generate_token($user_id);

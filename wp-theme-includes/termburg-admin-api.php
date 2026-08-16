@@ -17,15 +17,6 @@ function termburg_register_options_pages() {
     $is_schedule_manager_only = current_user_can( $schedule_cap ) && ! current_user_can( 'manage_options' );
 
     if ( $is_schedule_manager_only ) {
-        acf_add_options_page( array(
-            'page_title' => 'Расписание',
-            'menu_title' => 'Расписание',
-            'menu_slug'  => 'termburg-schedule',
-            'capability' => $schedule_cap,
-            'icon_url'   => 'dashicons-calendar-alt',
-            'position'   => 2,
-        ) );
-
         return;
     }
 
@@ -43,7 +34,6 @@ function termburg_register_options_pages() {
         array( 'Лимиты транзакций',     'termburg-transaction-limits' ),
         array( 'Меню кафе',             'termburg-cafe'     ),
         array( 'FAQ',                    'termburg-faq'      ),
-        array( 'Расписание',            'termburg-schedule' ),
         array( 'Сотрудники',            'termburg-team'     ),
     );
     foreach ( $subs as $s ) {
@@ -53,10 +43,6 @@ function termburg_register_options_pages() {
             'menu_slug'   => $s[1],
             'parent_slug' => 'termburg-settings',
         );
-
-        if ( $s[1] === 'termburg-schedule' ) {
-            $sub_page['capability'] = $schedule_cap;
-        }
 
         acf_add_options_sub_page( $sub_page );
     }
@@ -130,6 +116,7 @@ function termburg_register_field_groups() {
             array( 'key' => 'field_tb_legal_address', 'label' => 'Юридический адрес', 'name' => 'tb_legal_address', 'type' => 'text', 'default_value' => 'Красноярский край, г. Зеленогорск, ул. Парковая, 23' ),
             array( 'key' => 'field_tb_legal_email', 'label' => 'Email для юридических документов', 'name' => 'tb_legal_email', 'type' => 'email', 'default_value' => 'info@termburg45.ru' ),
             array( 'key' => 'field_tb_certificate_address', 'label' => 'Адрес на сертификатах', 'name' => 'tb_certificate_address', 'type' => 'text', 'default_value' => 'Красноярский край, г. Зеленогорск, ул. Парковая, 23' ),
+            array( 'key' => 'field_tb_admin_skip_payment', 'label' => 'Тестовая оплата для админа', 'name' => 'tb_admin_skip_payment', 'type' => 'true_false', 'ui' => 1, 'default_value' => 0, 'instructions' => 'Если включено, заказы администраторов создаются сразу в processing без перехода в ЮKassa. Используйте только для тестов сертификатов.' ),
             array( 'key' => 'field_tb_seo_title', 'label' => 'SEO title по умолчанию', 'name' => 'tb_seo_title', 'type' => 'text', 'default_value' => 'Термбург Зеленогорск | термальный комплекс | Термы Зеленогорск' ),
             array( 'key' => 'field_tb_seo_description', 'label' => 'SEO description по умолчанию', 'name' => 'tb_seo_description', 'type' => 'textarea', 'default_value' => 'Термбург в Зеленогорске — семейный термальный комплекс для отдыха, восстановления и банных традиций. Термы, парные, бассейны, SPA и программы для гостей.' ),
         ),
@@ -161,13 +148,13 @@ function termburg_register_field_groups() {
                         'required'       => 1,
                     ),
                     array(
-                        'key'      => 'field_tb_transaction_limit_count',
-                        'label'    => 'Лимит транзакций',
-                        'name'     => 'limit',
-                        'type'     => 'number',
-                        'min'      => 1,
-                        'step'     => 1,
-                        'required' => 1,
+                        'key'           => 'field_tb_transaction_limit_count',
+                        'label'         => 'Лимит транзакций',
+                        'name'          => 'limit',
+                        'type'          => 'number',
+                        'min'           => 1,
+                        'step'          => 1,
+                        'required'      => 1,
                     ),
                 ),
             ),
@@ -181,6 +168,7 @@ function termburg_register_field_groups() {
         array( 'key' => 'field_ps_dur',     'label' => 'Длительность',  'name' => 'duration',    'type' => 'text' ),
         array( 'key' => 'field_ps_adult',   'label' => 'Взрослый',      'name' => 'adult_price', 'type' => 'number' ),
         array( 'key' => 'field_ps_child',   'label' => 'Детский',       'name' => 'child_price', 'type' => 'number' ),
+        array( 'key' => 'field_ps_friday_weekend_all_day', 'label' => 'Пятница весь день как выходной', 'name' => 'friday_weekend_all_day', 'type' => 'true_false', 'ui' => 1, 'default_value' => 0 ),
     );
 
     acf_add_local_field_group( array(
@@ -195,6 +183,7 @@ function termburg_register_field_groups() {
                     array( 'key' => 'field_ps2_dur',   'label' => 'Длительность',  'name' => 'duration',    'type' => 'text' ),
                     array( 'key' => 'field_ps2_adult', 'label' => 'Взрослый',      'name' => 'adult_price', 'type' => 'number' ),
                     array( 'key' => 'field_ps2_child', 'label' => 'Детский',       'name' => 'child_price', 'type' => 'number' ),
+                    array( 'key' => 'field_ps2_friday_weekend_all_day', 'label' => 'Пятница весь день как выходной', 'name' => 'friday_weekend_all_day', 'type' => 'true_false', 'ui' => 1, 'default_value' => 0 ),
                 ) ),
             array( 'key' => 'field_tb_pen_pricing', 'label' => 'Пенсионеры', 'name' => 'tb_pensioner_pricing', 'type' => 'repeater', 'layout' => 'table',
                 'sub_fields' => array(
@@ -281,7 +270,7 @@ function termburg_register_field_groups() {
                     array( 'key' => 'field_se_hl',   'label' => 'Выделить?',     'name' => 'highlight','type' => 'true_false' ),
                 ) ),
         ),
-        'location' => array( array( array( 'param' => 'options_page', 'operator' => '==', 'value' => 'termburg-schedule' ) ) ),
+        'location' => array( array( array( 'param' => 'options_page', 'operator' => '==', 'value' => 'termburg-schedule-legacy-hidden' ) ) ),
     ) );
 
     /* ---------- Team ---------- */
@@ -343,7 +332,15 @@ function termburg_api_settings() {
 
 /* ── Pricing ── */
 function termburg_api_pricing() {
-    $read_slots = function ( $field_name, $discount_only = false ) {
+    $friday_weekend_all_day = function ( $row ) {
+        if ( ! is_array( $row ) ) {
+            return false;
+        }
+
+        return array_key_exists( 'friday_weekend_all_day', $row ) && (bool) $row['friday_weekend_all_day'];
+    };
+
+    $read_slots = function ( $field_name, $discount_only = false ) use ( $friday_weekend_all_day ) {
         $rows = get_field( $field_name, 'option' );
         if ( ! is_array( $rows ) ) {
             return array();
@@ -361,6 +358,7 @@ function termburg_api_pricing() {
                 $item['adultPrice'] = isset( $row['adult_price'] ) ? intval( $row['adult_price'] ) : 0;
                 $item['childPrice'] = isset( $row['child_price'] ) ? intval( $row['child_price'] ) : 0;
                 $item['discount']   = null;
+                $item['fridayWeekendAllDay'] = $friday_weekend_all_day( $row );
             }
             $out[] = $item;
         }
@@ -466,6 +464,13 @@ function termburg_api_faq() {
 
 /* ── Schedule ── */
 function termburg_api_schedule() {
+    if ( function_exists( 'termburg_schedule_public_events' ) ) {
+        $dated_events = termburg_schedule_public_events();
+        if ( $dated_events !== null ) {
+            return rest_ensure_response( $dated_events );
+        }
+    }
+
     $rows = get_field( 'tb_schedule_events', 'option' );
     if ( ! is_array( $rows ) || empty( $rows ) ) {
         return rest_ensure_response( array() );
@@ -476,8 +481,9 @@ function termburg_api_schedule() {
         $days = is_array( $day_raw )
             ? array_values( array_filter( array_map( 'trim', $day_raw ) ) )
             : array_values( array_filter( array_map( 'trim', explode( ',', $day_raw ) ) ) );
-        $type = $row['type'] ?? 'free';
         $ev_price = $row['price'] ?? '';
+        $price = $ev_price !== '' ? intval( $ev_price ) : null;
+        $type = $price && $price > 0 ? 'paid' : ( $row['type'] ?? 'free' );
         $ev = array(
             'id'          => $i + 1,
             'name'        => $row['name'] ?? '',
@@ -490,8 +496,8 @@ function termburg_api_schedule() {
             'description' => $row['description'] ?? '',
             'location'    => $row['location'] ?? '',
             'instructor'  => $row['instructor'] ?? '',
-            'price'       => $ev_price !== '' ? intval( $ev_price ) : null,
-            'isFree'      => $type === 'free',
+            'price'       => $price,
+            'isFree'      => ! ( $price && $price > 0 ),
             'highlight'   => ! empty( $row['highlight'] ),
         );
         $out[] = $ev;
@@ -851,7 +857,7 @@ function termburg_seed_base_repeater_defaults( $field_name ) {
                 array( 'field_ps_name' => '2 часа', 'field_ps_dur' => '2 часа', 'field_ps_adult' => 1000, 'field_ps_child' => 270 ),
                 array( 'field_ps_name' => '3 часа', 'field_ps_dur' => '3 часа', 'field_ps_adult' => 1500, 'field_ps_child' => 270 ),
                 array( 'field_ps_name' => '4 часа', 'field_ps_dur' => '4 часа', 'field_ps_adult' => 1990, 'field_ps_child' => 270 ),
-                array( 'field_ps_name' => 'Безлимит на день', 'field_ps_dur' => '9:00-23:00', 'field_ps_adult' => 2500, 'field_ps_child' => 270 ),
+                array( 'field_ps_name' => 'Безлимит на день', 'field_ps_dur' => '9:00-23:00', 'field_ps_adult' => 2500, 'field_ps_child' => 270, 'field_ps_friday_weekend_all_day' => 1 ),
             );
         case 'tb_weekend_pricing':
             return array(
@@ -859,7 +865,7 @@ function termburg_seed_base_repeater_defaults( $field_name ) {
                 array( 'field_ps2_name' => '2 часа', 'field_ps2_dur' => '2 часа', 'field_ps2_adult' => 1450, 'field_ps2_child' => 270 ),
                 array( 'field_ps2_name' => '3 часа', 'field_ps2_dur' => '3 часа', 'field_ps2_adult' => 2150, 'field_ps2_child' => 270 ),
                 array( 'field_ps2_name' => '4 часа', 'field_ps2_dur' => '4 часа', 'field_ps2_adult' => 2850, 'field_ps2_child' => 270 ),
-                array( 'field_ps2_name' => 'Безлимит на день', 'field_ps2_dur' => '9:00-23:00', 'field_ps2_adult' => 3250, 'field_ps2_child' => 270 ),
+                array( 'field_ps2_name' => 'Безлимит на день', 'field_ps2_dur' => '9:00-23:00', 'field_ps2_adult' => 3250, 'field_ps2_child' => 270, 'field_ps2_friday_weekend_all_day' => 1 ),
             );
         case 'tb_pensioner_pricing':
             return array(

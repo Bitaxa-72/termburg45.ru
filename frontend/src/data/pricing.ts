@@ -4,6 +4,11 @@ export interface PricingSlot {
   duration: string;
   adultPrice: number;
   childPrice: number;
+  fridayWeekendAllDay?: boolean;
+  availableUntil?: string;
+  noticeLines?: string[];
+  purchaseTimeFrom?: string;
+  purchaseTimeTo?: string;
 }
 
 export interface Subscription {
@@ -69,6 +74,7 @@ export const weekdayPricing: PricingSlot[] = [
     duration: '9:00–23:00',
     adultPrice: 2500,
     childPrice: 270,
+    fridayWeekendAllDay: true,
   },
 ];
 
@@ -107,6 +113,7 @@ export const weekendPricing: PricingSlot[] = [
     duration: '9:00–23:00',
     adultPrice: 3250,
     childPrice: 270,
+    fridayWeekendAllDay: true,
   },
 ];
 

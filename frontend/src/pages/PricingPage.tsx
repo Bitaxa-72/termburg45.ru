@@ -27,19 +27,30 @@ import Container from '@/components/ui/Container';
 import { useBooking } from '@/context/BookingContext';
 import { usePricing } from '@/hooks/useWordPressData';
 import PricingPreviewSection from '@/components/sections/home/PricingPreviewSection';
+import LegalConsents from '@/components/shared/LegalConsents';
 import type { WPGiftBox, WPMerchItem } from '@/api/wordpress';
+import { formatDateRu, getTariffOptionId, isDateAfter, isGroupPromoTariffLabel, normalizeNoticeLines } from '@/utils/pricingTariffs';
 
 const serviceLinks = [
   { name: 'Парения и SPA', image: '/images/heroes/services.webp', href: '/services' },
   { name: 'Школа плавания', image: '/images/heroes/swimming-school.webp', href: '/swimming-school' },
   { name: 'Школа парения', image: '/images/heroes/steam-school.webp', href: '/steam-school' },
   { name: 'Кафетерий', image: '/images/heroes/cafe.webp', href: '/cafe' },
+  { name: 'Фотоуслуги', image: '/images/heroes/services.webp', href: '/photo-services' },
 ];
-const hiddenServiceLinks = new Set(['/services', '/swimming-school', '/steam-school', '/cafe']);
+const hiddenServiceLinks = new Set(['/services', '/swimming-school', '/steam-school']);
 const visibleServiceLinks = serviceLinks.filter((service) => !hiddenServiceLinks.has(service.href));
 
 import { usePageContent } from '@/hooks/useWordPressData';
-import WPContentBlocks from '@/components/shared/WPContentBlocks'; /* WP_PAGE_CONTENT_HOOK */
+import WPContentBlocks from '@/components/shared/WPContentBlocks';
+
+function getToday() {
+  const date = new Date();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
 /* ─── Subscription highlights ─── */
 const subscriptionHighlights: Record<string, { badge?: string; badgeVariant?: 'default' | 'gold' | 'success' }> = {
@@ -61,6 +72,7 @@ function PricingCards() {
   const pensionerSlots = (wpPricing.pensioner || []).map((p) => ({ ...p, id: String(p.id) }));
   const activeOvertimeRates = wpPricing.overtime || [];
   const childPrice = wpPricing.childUnder6 ?? 0;
+  const morningEntryRestriction = wpPricing.morningEntryRestriction;
   const childNote = (content?.childNote || 'Дети до 6 лет включительно — {price} ₽ безлимит')
     .replace('{price}', childPrice.toLocaleString('ru-RU'));
 
@@ -126,22 +138,48 @@ function PricingCards() {
         </p>
       </div>
 
+      {morningEntryRestriction?.active && morningEntryRestriction.notice && (
+        <div className="mb-8 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm font-medium text-amber-900">
+          {morningEntryRestriction.notice}
+        </div>
+      )}
+
       {/* Cards grid */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {pricing.map((slot) => {
           const isPopular = slot.id.includes('3h');
           const isHit = slot.id.includes('unlimited');
+          const isGroupPromo = isGroupPromoTariffLabel(slot.name);
+          const isExpired = isDateAfter(getToday(), slot.availableUntil || '');
+          const noticeLines = normalizeNoticeLines(slot.noticeLines);
+          const cardNoticeLines = noticeLines.length > 0
+            ? noticeLines
+            : (isGroupPromo ? ['Цена указана на одного человека'] : []);
           return (
             <div
               key={slot.id}
-              onClick={() => openPurchase({ name: `${tabLabel} — ${slot.name}`, price: `${slot.adultPrice.toLocaleString('ru-RU')} ₽` })}
+              onClick={() => {
+                if (isExpired) return;
+                openPurchase({
+                  name: `${tabLabel} — ${slot.name}`,
+                  price: `${slot.adultPrice.toLocaleString('ru-RU')} ₽`,
+                  childPrice: `${slot.childPrice.toLocaleString('ru-RU')} ₽`,
+                  tariffId: getTariffOptionId(slot),
+                  tariffLabel: slot.name,
+                  tariffPeriod: tab,
+                  availableUntil: slot.availableUntil,
+                  noticeLines: cardNoticeLines,
+                  purchaseTimeFrom: slot.purchaseTimeFrom,
+                  purchaseTimeTo: slot.purchaseTimeTo,
+                });
+              }}
               className={`relative rounded-2xl border p-6 transition-all duration-300 cursor-pointer hover:-translate-y-1 hover:shadow-lg ${
                 isHit
                   ? 'bg-gradient-to-br from-primary/5 to-primary/10 border-primary/30 ring-1 ring-primary/10'
                   : isPopular
                     ? 'bg-gradient-to-br from-amber-50 to-orange-50/50 border-amber-200/50'
                     : 'bg-surface border-border/50 hover:border-primary/20'
-              }`}
+              } ${isExpired ? 'cursor-not-allowed opacity-55 hover:translate-y-0 hover:shadow-none' : ''}`}
             >
               {/* Badge */}
               {(isPopular || isHit) && (
@@ -184,9 +222,21 @@ function PricingCards() {
                 </div>
               </div>
 
+              {cardNoticeLines.map((line) => (
+                <p key={line} className="pricing-card__person-price-notice">
+                  {line}
+                </p>
+              ))}
+
+              {slot.availableUntil && (
+                <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-center text-xs font-semibold text-amber-800">
+                  Доступно по {formatDateRu(slot.availableUntil)}
+                </p>
+              )}
+
               {/* CTA hint */}
               <p className="mt-4 text-center text-sm text-primary-dark font-semibold">
-                Нажмите, чтобы купить →
+                {isExpired ? 'Продажа завершена' : 'Нажмите, чтобы купить →'}
               </p>
             </div>
           );
@@ -248,7 +298,6 @@ function PricingCards() {
     </div>
   );
 }
-
 /* ─── Subscription card (with CTA) ─── */
 function SubscriptionCard({
   name,
@@ -539,6 +588,7 @@ function CertificateSection({
                 className="w-full rounded-lg bg-background border border-border px-4 py-2.5 text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:border-primary/50 transition-colors resize-none text-sm"
               />
             </div>
+            <LegalConsents />
             <button
               type="submit"
               className="w-full rounded-xl bg-primary hover:bg-primary-light text-dark-surface font-bold py-3.5 text-lg transition-colors shadow-lg shadow-primary/20"

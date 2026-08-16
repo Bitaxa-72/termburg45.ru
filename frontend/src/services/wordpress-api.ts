@@ -75,7 +75,8 @@ export interface ServiceCategory {
 }
 
 export interface ScheduleEvent {
-  id: number;
+  id: number | string;
+  date?: string;
   name: string;
   description: string;
   time: string;
@@ -107,6 +108,7 @@ export interface PricingItem {
   duration: string;
   adultPrice: number;
   childPrice: number;
+  fridayWeekendAllDay?: boolean;
   discount: number | null;
   description: string;
 }
